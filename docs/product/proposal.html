@@ -1,0 +1,3187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proposal: TwitterSubManage — X（Twitter）订阅分组与博主备注插件</title>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS (Only place raw values appear — per ui-design)
+       All contrast pairs & OKLCH hues verified via color.py
+       ============================================================ */
+    :root {
+      /* Light Editorial Surface (Proposal Shell) */
+      --bg-page: #F7F8FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F0F2F5;
+      --bg-wash-accent: #EBF4FF;
+      --bg-wash-success: #ECFDF3;
+      --bg-wash-warn: #FFFBEB;
+      --bg-wash-danger: #FEF2F2;
+
+      --ink-primary: #111827;
+      --ink-secondary: #4B5563;
+      --ink-muted: #5B6472;
+      --ink-inverse: #FFFFFF;
+
+      --border-hairline: #E2E6EC;
+      --border-control: #8A94A3;
+      --border-strong: #CBD2DC;
+
+      /* Accent: Cobalt Blue (hue 255.6°, wash 253.3° — Δ2.3°) */
+      --accent: #165FB3;
+      --accent-hover: #124E96;
+      --accent-mid: #1D74D8;
+
+      /* Status (Distinct from Accent, WCAG AA >= 5:1 on white) */
+      --status-success: #15803D;
+      --status-warn: #B45309;
+      --status-danger: #B91C1C;
+
+      /* Chart Entity Series Colors (Color-blind distinguishable) */
+      --series-ours: #165FB3;
+      --series-lists: #0F766E;
+      --series-xnote: #7C3AED;
+      --series-xpro: #C2410C;
+      --series-none: #64748B;
+
+      /* Embedded X Dark-Mode Mock Surface Tokens */
+      --x-canvas: #000000;
+      --x-surface: #16181C;
+      --x-elevated: #1D2026;
+      --x-hover: #22262E;
+      --x-ink: #E7E9EA;
+      --x-ink-sec: #8B98A5;
+      --x-border: #2F3336;
+      --x-border-ctrl: #687280;
+      --x-blue-btn: #1668B8;
+      --x-blue-btn-hover: #13579B;
+      --x-blue-text: #1D9BF0;
+      --x-blue-wash: #102438;
+      --x-green: #22C55E;
+      --x-amber: #F59E0B;
+      --x-purple: #A855F7;
+      --x-rose: #F43F5E;
+      --x-teal: #14B8A6;
+
+      /* Typography Scale */
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 0.9375rem;
+      --text-lg: 1.125rem;
+      --text-xl: 1.375rem;
+      --text-2xl: 1.75rem;
+
+      --lh-tight: 1.3;
+      --lh-normal: 1.6;
+
+      /* Spacing Scale */
+      --sp-1: 4px;
+      --sp-2: 8px;
+      --sp-3: 12px;
+      --sp-4: 16px;
+      --sp-5: 20px;
+      --sp-6: 24px;
+      --sp-8: 32px;
+      --sp-10: 40px;
+
+      /* Radii (8px app buttons, pill tags, 12px cards) */
+      --r-sm: 6px;
+      --r-btn: 8px;
+      --r-card: 12px;
+      --r-lg: 16px;
+      --r-pill: 9999px;
+
+      /* Elevation & Motion */
+      --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.05), 0 1px 3px rgba(17, 24, 39, 0.04);
+      --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --dur-fast: 150ms;
+      --ease-std: cubic-bezier(0.2, 0, 0, 1);
+
+      /* Z-index Scale */
+      --z-nav: 30;
+      --z-popover: 40;
+      --z-toast: 60;
+    }
+
+    /* ============================================================
+       BASE & RESET (Zero-specificity where needed)
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: var(--lh-normal);
+      overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--bg-subtle);
+      padding: 1px 5px;
+      border-radius: var(--r-sm);
+    }
+
+    .nowrap-tok {
+      white-space: nowrap;
+      flex: none;
+    }
+
+    /* ============================================================
+       LAYOUT CHROME & STICKY NAV
+       ============================================================ */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: var(--z-nav);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: var(--sp-3) var(--sp-6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-4);
+      flex-wrap: wrap;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      font-weight: 600;
+      font-size: var(--text-sm);
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--r-sm);
+      background: var(--accent);
+      color: var(--ink-inverse);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--text-xs);
+      font-weight: 700;
+      flex: none;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-1);
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: var(--text-xs);
+      padding: var(--sp-1) var(--sp-2);
+      border-radius: var(--r-sm);
+      white-space: nowrap;
+    }
+
+    .nav-links a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    .page-wrap {
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      padding: var(--sp-8) var(--sp-6) var(--sp-10);
+    }
+
+    .section, .hero, .card, .chart-card, .screen-block, .decision-card, .export-bar {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* ============================================================
+       HERO & SECTION SHELLS
+       ============================================================ */
+    .hero {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-lg);
+      padding: var(--sp-8);
+      box-shadow: var(--shadow-card);
+      margin-bottom: var(--sp-8);
+    }
+
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      flex-wrap: wrap;
+      margin-bottom: var(--sp-3);
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+    }
+
+    .hero h1 {
+      margin: 0 0 var(--sp-3);
+      font-size: var(--text-2xl);
+      line-height: var(--lh-tight);
+      letter-spacing: -0.015em;
+    }
+
+    .hero-lead {
+      margin: 0 0 var(--sp-5);
+      color: var(--ink-secondary);
+      font-size: var(--text-base);
+      max-width: 82ch;
+    }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--sp-3);
+      border-top: 1px solid var(--border-hairline);
+      padding-top: var(--sp-4);
+    }
+
+    .stat-cell {
+      min-width: 0;
+    }
+
+    .stat-label {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-val {
+      font-size: var(--text-base);
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .section {
+      margin-bottom: var(--sp-10);
+      scroll-margin-top: 68px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-4);
+      margin-bottom: var(--sp-4);
+      border-bottom: 1px solid var(--border-hairline);
+      padding-bottom: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: var(--text-xl);
+      line-height: var(--lh-tight);
+    }
+
+    .section-kicker {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-card);
+      padding: var(--sp-5);
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .card + .card {
+      margin-top: var(--sp-4);
+    }
+
+    .card h3 {
+      margin: 0 0 var(--sp-2);
+      font-size: var(--text-lg);
+      line-height: var(--lh-tight);
+    }
+
+    .card h4 {
+      margin: var(--sp-4) 0 var(--sp-2);
+      font-size: var(--text-base);
+    }
+
+    .card p {
+      margin: 0 0 var(--sp-3);
+      color: var(--ink-secondary);
+      font-size: var(--text-sm);
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-4);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--sp-4);
+    }
+
+    /* ============================================================
+       BADGES, CALLOUTS, BUTTONS
+       ============================================================ */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: var(--r-pill);
+      font-size: var(--text-xs);
+      line-height: 1.4;
+      max-width: 100%;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+    }
+
+    .pill-accent {
+      background: var(--bg-wash-accent);
+      color: var(--accent);
+      border-color: var(--border-strong);
+    }
+
+    .pill-success {
+      background: var(--bg-wash-success);
+      color: var(--status-success);
+      border-color: var(--border-hairline);
+    }
+
+    .pill-warn {
+      background: var(--bg-wash-warn);
+      color: var(--status-warn);
+      border-color: var(--border-hairline);
+    }
+
+    .pill-danger {
+      background: var(--bg-wash-danger);
+      color: var(--status-danger);
+      border-color: var(--border-hairline);
+    }
+
+    .callout {
+      padding: var(--sp-4);
+      border-radius: var(--r-card);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      margin-bottom: var(--sp-4);
+      font-size: var(--text-sm);
+      color: var(--ink-primary);
+    }
+
+    .callout-warn {
+      background: var(--bg-wash-warn);
+      border-color: var(--border-strong);
+    }
+
+    .callout-accent {
+      background: var(--bg-wash-accent);
+      border-color: var(--border-strong);
+    }
+
+    .callout strong {
+      color: var(--ink-primary);
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 var(--sp-4);
+      border-radius: var(--r-btn);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--border-control);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      transition: background var(--dur-fast) var(--ease-std), border-color var(--dur-fast) var(--ease-std);
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--ink-inverse);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* ============================================================
+       TABLES
+       ============================================================ */
+    .table-scroll {
+      position: relative;
+      overflow-x: auto;
+      max-width: 100%;
+      min-width: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+      text-align: left;
+    }
+
+    th, td {
+      padding: var(--sp-3) var(--sp-4);
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num-cell {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .id-cell {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      white-space: nowrap;
+      color: var(--ink-muted);
+    }
+
+    /* ============================================================
+       CHARTS & IMPACT-EFFORT GRID
+       ============================================================ */
+    .chart-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-card);
+      padding: var(--sp-5);
+      box-shadow: var(--shadow-card);
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px 14px;
+      flex-wrap: wrap;
+      margin: var(--sp-2) 0 var(--sp-3);
+      font-size: var(--text-xs);
+      color: var(--ink-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex: none;
+    }
+
+    .ie-grid-wrap {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: var(--sp-2);
+      align-items: center;
+    }
+
+    .ie-y-label {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 2px;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--ink-secondary);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .ie-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--sp-2);
+    }
+
+    .ie-cell {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-btn);
+      padding: var(--sp-3);
+      min-height: 112px;
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+
+    .ie-cell-dofirst {
+      background: var(--bg-wash-accent);
+      border-color: var(--accent);
+    }
+
+    .ie-cell-title {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--sp-1);
+    }
+
+    .ie-item {
+      font-size: var(--text-xs);
+      padding: 4px 8px;
+      border-radius: var(--r-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .ie-x-labels {
+      display: grid;
+      grid-template-columns: 36px repeat(3, minmax(0, 1fr));
+      gap: var(--sp-2);
+      margin-top: var(--sp-2);
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* ============================================================
+       KEY SCREENS (High-Fidelity Interactive X Dark-Mode Specimens)
+       ============================================================ */
+    .screen-block {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      margin-bottom: var(--sp-6);
+    }
+
+    .screen-header {
+      padding: var(--sp-4) var(--sp-5);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      flex-wrap: wrap;
+      background: var(--bg-subtle);
+    }
+
+    .screen-header-left {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .screen-header h3 {
+      margin: 0;
+      font-size: var(--text-base);
+    }
+
+    .screen-stage {
+      background: var(--x-canvas);
+      color: var(--x-ink);
+      padding: var(--sp-5);
+    }
+
+    .screen-caption {
+      padding: var(--sp-3) var(--sp-5);
+      border-top: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      font-size: var(--text-xs);
+      color: var(--ink-secondary);
+      display: flex;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      flex-wrap: wrap;
+    }
+
+    /* Screen 1: X 3-Column Dark Layout + Right Sidebar Widget */
+    .x-shell {
+      display: grid;
+      grid-template-columns: 165px minmax(0, 1fr) 310px;
+      gap: var(--sp-4);
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+
+    .x-left-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: var(--sp-2);
+      border-right: 1px solid var(--x-border);
+      padding-right: var(--sp-3);
+    }
+
+    .x-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--r-pill);
+      font-size: var(--text-sm);
+      color: var(--x-ink-sec);
+    }
+
+    .x-nav-item-active {
+      color: var(--x-ink);
+      font-weight: 600;
+      background: var(--x-surface);
+    }
+
+    .x-center-col {
+      border-right: 1px solid var(--x-border);
+      padding-right: var(--sp-4);
+      min-width: 0;
+    }
+
+    .x-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--x-border);
+      margin-bottom: var(--sp-3);
+    }
+
+    .x-tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 8px;
+      font-size: var(--text-xs);
+      color: var(--x-ink-sec);
+      border-bottom: 2px solid transparent;
+    }
+
+    .x-tab-active {
+      color: var(--x-ink);
+      font-weight: 600;
+      border-bottom-color: var(--x-blue-text);
+    }
+
+    .x-filter-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      background: var(--x-blue-wash);
+      border: 1px solid var(--x-blue-text);
+      border-radius: var(--r-btn);
+      padding: 8px 12px;
+      margin-bottom: var(--sp-3);
+      font-size: var(--text-xs);
+      color: var(--x-ink);
+    }
+
+    .x-filter-banner.is-visible {
+      display: flex;
+    }
+
+    .x-user-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--x-border);
+    }
+
+    .x-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-pill);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--text-xs);
+      font-weight: 700;
+      color: var(--ink-inverse);
+      flex: none;
+    }
+
+    .x-avatar-sm {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+    }
+
+    .av-blue { background: var(--x-blue-btn); }
+    .av-purple { background: var(--series-xnote); }
+    .av-teal { background: var(--series-lists); }
+    .av-amber { background: var(--status-warn); }
+    .av-slate { background: var(--series-none); }
+
+    .x-user-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .x-user-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .x-name {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--x-ink);
+    }
+
+    .x-handle {
+      font-size: var(--text-xs);
+      color: var(--x-ink-sec);
+    }
+
+    .x-bio {
+      font-size: var(--text-xs);
+      color: var(--x-ink-sec);
+      margin-top: 3px;
+    }
+
+    .x-note-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 5px;
+      padding: 2px 8px;
+      border-radius: var(--r-pill);
+      background: var(--x-blue-wash);
+      color: var(--x-blue-text);
+      font-size: 11px;
+    }
+
+    .x-inline-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: var(--r-pill);
+      background: var(--x-elevated);
+      border: 1px solid var(--x-border-ctrl);
+      color: var(--x-ink);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    /* Right Sidebar PocketTube-style Subscription Group Card */
+    .x-right-rail {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+      min-width: 0;
+    }
+
+    .x-card {
+      background: var(--x-surface);
+      border: 1px solid var(--x-border);
+      border-radius: var(--r-card);
+      overflow: hidden;
+    }
+
+    .x-card-accent {
+      border-color: var(--x-blue-text);
+    }
+
+    .x-card-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--x-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .x-card-title {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--x-ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .x-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: var(--r-btn);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--x-border-ctrl);
+      background: var(--x-elevated);
+      color: var(--x-ink);
+      white-space: nowrap;
+    }
+
+    .x-btn:hover {
+      background: var(--x-hover);
+    }
+
+    .x-btn-primary {
+      background: var(--x-blue-btn);
+      border-color: var(--x-blue-btn);
+      color: var(--ink-inverse);
+    }
+
+    .x-btn-primary:hover {
+      background: var(--x-blue-btn-hover);
+    }
+
+    .x-btn-icon {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+    }
+
+    .x-folder-item {
+      border-bottom: 1px solid var(--x-border);
+    }
+
+    .x-folder-item:last-child {
+      border-bottom: none;
+    }
+
+    .x-folder-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: transparent;
+      border: none;
+      color: var(--x-ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .x-folder-row:hover {
+      background: var(--x-hover);
+    }
+
+    .x-folder-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .x-folder-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+      color: var(--x-ink-sec);
+    }
+
+    .x-folder-members {
+      display: none;
+      background: var(--x-canvas);
+      border-top: 1px solid var(--x-border);
+      padding: 6px 8px 8px 26px;
+    }
+
+    .x-folder-item.is-open .x-folder-members {
+      display: block;
+    }
+
+    .x-member-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 6px;
+      border-radius: var(--r-sm);
+    }
+
+    .x-member-row:hover {
+      background: var(--x-surface);
+    }
+
+    .x-member-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .x-member-note {
+      font-size: 11px;
+      color: var(--x-ink-sec);
+    }
+
+    .x-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: var(--r-pill);
+      background: var(--x-blue-text);
+      flex: none;
+    }
+
+    /* Screens 2, 3, 4: PocketTube-inspired Full Management Modal */
+    .pt-modal {
+      background: var(--x-surface);
+      border: 1px solid var(--x-border);
+      border-radius: var(--r-card);
+      max-width: 960px;
+      margin: 0 auto;
+      overflow: hidden;
+      box-shadow: var(--shadow-modal);
+    }
+
+    .pt-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--sp-4);
+      border-bottom: 1px solid var(--x-border);
+      background: var(--x-elevated);
+      gap: var(--sp-3);
+    }
+
+    .pt-tabs {
+      display: flex;
+      gap: var(--sp-4);
+    }
+
+    .pt-tab {
+      padding: 12px 4px;
+      font-size: var(--text-sm);
+      color: var(--x-ink-sec);
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pt-tab-active {
+      color: var(--x-blue-text);
+      border-bottom-color: var(--x-blue-text);
+      font-weight: 600;
+    }
+
+    .pt-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      padding: var(--sp-3) var(--sp-4);
+      border-bottom: 1px solid var(--x-border);
+      flex-wrap: wrap;
+    }
+
+    .pt-input {
+      background: var(--x-canvas);
+      border: 1px solid var(--x-border-ctrl);
+      border-radius: var(--r-btn);
+      color: var(--x-ink);
+      padding: 6px 10px;
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .pt-group-row {
+      border-bottom: 1px solid var(--x-border);
+    }
+
+    .pt-group-main {
+      display: grid;
+      grid-template-columns: 28px 24px minmax(120px, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 11px var(--sp-4);
+    }
+
+    .pt-group-main:hover {
+      background: var(--x-hover);
+    }
+
+    .pt-drag {
+      color: var(--x-ink-sec);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      cursor: grab;
+      user-select: none;
+      text-align: center;
+    }
+
+    .pt-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: var(--r-pill);
+      background: var(--x-elevated);
+      border: 1px solid var(--x-border-ctrl);
+      color: var(--x-ink);
+      font-size: var(--text-xs);
+      cursor: pointer;
+    }
+
+    .pt-group-expand {
+      background: var(--x-canvas);
+      border-top: 1px solid var(--x-border);
+      padding: 10px var(--sp-4) 12px 58px;
+      display: none;
+    }
+
+    .pt-group-row.is-open .pt-group-expand {
+      display: block;
+    }
+
+    .pt-note-line {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: 6px 0;
+      border-bottom: 1px solid var(--x-border);
+      font-size: var(--text-xs);
+    }
+
+    .pt-note-line:last-child {
+      border-bottom: none;
+    }
+
+    /* Screen 3: Split Modal + Right Batch Assignment Drawer */
+    .pt-drawer-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+    }
+
+    .pt-dim-left {
+      padding: var(--sp-4);
+      opacity: 0.55;
+      border-right: 1px solid var(--x-border);
+    }
+
+    .pt-drawer {
+      background: var(--x-elevated);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pt-drawer-head {
+      padding: var(--sp-3) var(--sp-4);
+      border-bottom: 1px solid var(--x-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+
+    .pt-drawer-body {
+      padding: var(--sp-3) var(--sp-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+    }
+
+    .pt-filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pt-fpill {
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--x-border-ctrl);
+      background: var(--x-surface);
+      color: var(--x-ink-sec);
+      font-size: var(--text-xs);
+      cursor: pointer;
+    }
+
+    .pt-fpill.is-active {
+      background: var(--x-ink);
+      color: var(--x-canvas);
+      border-color: var(--x-ink);
+      font-weight: 600;
+    }
+
+    .pt-check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 6px;
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      font-size: var(--text-xs);
+    }
+
+    .pt-check-row:hover {
+      background: var(--x-hover);
+    }
+
+    /* Screen 4: All-Accounts Table + Inline Category Popover */
+    .x-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-xs);
+      color: var(--x-ink);
+    }
+
+    .x-table th, .x-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--x-border);
+      vertical-align: middle;
+    }
+
+    .x-table th {
+      background: var(--x-elevated);
+      color: var(--x-ink-sec);
+      font-weight: 600;
+    }
+
+    .tag-cell {
+      position: relative;
+    }
+
+    .cat-popover {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: var(--z-popover);
+      width: 220px;
+      background: var(--x-elevated);
+      border: 1px solid var(--x-blue-text);
+      border-radius: var(--r-card);
+      padding: 10px;
+      box-shadow: var(--shadow-modal);
+    }
+
+    .cat-popover.is-open {
+      display: block;
+    }
+
+    .cat-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 4px;
+      font-size: var(--text-xs);
+      cursor: pointer;
+    }
+
+    /* ============================================================
+       OPEN DECISIONS (Native radio fieldsets — per ui-design)
+       ============================================================ */
+    .decision-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-card);
+      padding: var(--sp-5);
+      box-shadow: var(--shadow-card);
+      margin-bottom: var(--sp-4);
+    }
+
+    .decision-card fieldset {
+      border: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .decision-card legend {
+      font-size: var(--text-base);
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin-bottom: var(--sp-2);
+      padding: 0;
+    }
+
+    .decision-why {
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      margin: 0 0 var(--sp-3);
+    }
+
+    .opt-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+
+    .opt-label {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      gap: var(--sp-3);
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--border-control);
+      border-radius: var(--r-btn);
+      cursor: pointer;
+      background: var(--bg-surface);
+      transition: background var(--dur-fast) var(--ease-std), border-color var(--dur-fast) var(--ease-std);
+    }
+
+    .opt-label:hover {
+      background: var(--bg-subtle);
+    }
+
+    .opt-label:has(input:checked) {
+      border: 2px solid var(--accent);
+      background: var(--bg-wash-accent);
+      padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px);
+    }
+
+    .opt-label input[type="radio"] {
+      margin-top: 3px;
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+    }
+
+    .opt-title {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .opt-desc {
+      font-size: var(--text-xs);
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+
+    .opt-cost {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    .export-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-card);
+      padding: var(--sp-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+    }
+
+    .export-preview {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--r-sm);
+      padding: var(--sp-3);
+      white-space: pre-wrap;
+      color: var(--ink-primary);
+      margin: 0;
+    }
+
+    /* ============================================================
+       RESPONSIVE (Phone & Narrow Desktop)
+       ============================================================ */
+    @media (max-width: 960px) {
+      .x-shell {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .x-left-rail, .x-center-col {
+        border-right: none;
+        padding-right: 0;
+      }
+      .x-left-rail {
+        flex-direction: row;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--x-border);
+        padding-bottom: var(--sp-2);
+      }
+      .pt-drawer-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .pt-dim-left {
+        display: none;
+      }
+      .grid-2, .grid-3, .stat-strip {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: var(--sp-3) var(--sp-3);
+      }
+      .page-wrap {
+        padding: var(--sp-4) var(--sp-3) var(--sp-8);
+      }
+      .hero {
+        padding: var(--sp-4);
+      }
+      .card, .chart-card, .decision-card {
+        padding: var(--sp-4);
+      }
+      .screen-stage {
+        padding: var(--sp-3);
+      }
+      .ie-grid-wrap {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ie-y-label {
+        writing-mode: horizontal-tb;
+        text-align: left;
+        margin-bottom: var(--sp-1);
+      }
+      .ie-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ie-x-labels {
+        display: none;
+      }
+      .pt-group-main {
+        grid-template-columns: 20px 28px minmax(0, 1fr) auto;
+        gap: 6px;
+        padding: 10px;
+      }
+      .pt-group-main > div:last-child {
+        grid-column: 3 / -1;
+      }
+      .pt-group-expand {
+        padding: 8px 10px;
+      }
+      .pt-note-line {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .pt-drawer-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .table-scroll table {
+        min-width: 540px;
+      }
+      .export-preview {
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">TS</span>
+        <span>TwitterSubManage · 产品提案</span>
+      </div>
+      <nav class="nav-links" aria-label="提案章节导航">
+        <a href="#sec-research">1. 研究与可行性</a>
+        <a href="#sec-alternatives">2. 竞品分析</a>
+        <a href="#sec-segment">3. 目标客群</a>
+        <a href="#sec-value">4. 价值曲线</a>
+        <a href="#sec-recommendation">5. 方案建议</a>
+        <a href="#sec-jobs">6. 任务地图</a>
+        <a href="#sec-screens">7. 关键界面</a>
+        <a href="#sec-decisions">8. 待决事项</a>
+        <a href="#sec-hypotheses">9. 验证实验</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-meta">
+        <span class="pill pill-accent">Draft · 待主理人与 Claude Opus 5.5 评审</span>
+        <span>Updated 2026-12-12</span>
+        <span>文档路径：<code>docs/product/proposal.html</code></span>
+      </div>
+      <h1>Proposal: TwitterSubManage — X（Twitter）站内 PocketTube 式订阅分组与博主备注插件</h1>
+      <p class="hero-lead">
+        将 <strong>PocketTube</strong> 在 YouTube 上验证过的“站内右侧可展开订阅分组 + 全屏批量归类抽屉 + 全量频道标签管理”体验迁移至 <strong>X（Twitter）Web 端</strong>，并补齐 X 用户最痛的<strong>单博主自定义备注</strong>与<strong>文件夹自由拖拽排序</strong>。本文档汇总竞品证据、X 平台技术可行性核查、推荐架构（含工作量与长期运维成本）、4 个可交互高保真界面及 5 项待你拍板的决策。
+      </p>
+      <div class="stat-strip">
+        <div class="stat-cell">
+          <div class="stat-label">推荐首版方向</div>
+          <div class="stat-val">方向 A · 本地优先 Chrome 插件</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">首版估算（假设）</div>
+          <div class="stat-val">6–10 Agent 构建小时（墙钟 1–2 天）</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">持续运维成本</div>
+          <div class="stat-val">$0/月 后端 · 仅 Chrome 商店 $5</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">最关键待验证假设</div>
+          <div class="stat-val">H1 · 桌面端持续维护分组留存</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 1: RESEARCH & FEASIBILITY
+         ============================================================ -->
+    <section class="section" id="sec-research">
+      <div class="section-head">
+        <h2>1. 研究与技术可行性（Research）</h2>
+        <span class="section-kicker">每条论断均标注类型、来源与读取日期</span>
+      </div>
+
+      <div class="callout callout-warn">
+        <strong>可行性先于画图（已核查 X 平台规则与成本）：</strong>
+        2026 年 X 已取消旧版 Free/Basic 月费套餐并全面转向按量计费 API（读取关注列表 <code>$0.010/用户</code>，读取推文 <code>$0.005/条</code>），且主动自动化滚动抓取或批量写入 X 内部 GraphQL 接口极易触发限流锁号（Reddit 用户反馈快速向 List 添加约 99 人即报错锁定）。因此，<strong>直接依赖 X 官方 API 或高频自动写 X List 在商业与账号安全上均不可行</strong>。可行的安全路径是：<strong>Chrome Extension MV3 本地优先存储 + 被动读取已渲染 DOM/用户触发慢速导入 + Shadow DOM 原生注入 + 零写操作按组阅读（X 原生 <code>from:</code> 搜索流或绑定已有 Private List）</strong>。
+      </div>
+
+      <div class="callout">
+        <strong>输入核对提醒：</strong>你在原始笔记 <code>TwitterSubManage插件.md</code> 第 27–39 行粘贴了一段 <code>Set up ui-sdk in this React project with Next.js...</code> 英文提示词，夹在第二张 PocketTube 截图与“频道”章节之间。由于本产品是注入 <code>x.com</code> 的 Chrome 浏览器插件（不需要 Next.js 服务端框架），我们在 <a href="#sec-decisions">待决事项 D4</a> 中将其标记为疑似误贴，等待你确认。
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>编号</th>
+              <th>论断 / 证据内容</th>
+              <th>证据类型</th>
+              <th>来源与读取日期</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id-cell">E1</td>
+              <td>主理人希望复刻 PocketTube 在 YouTube 上的分组管理：新建/折叠展开文件夹、鼠标拖拽上下排序、查看频道并写自定义博主备注、在 X 右侧栏加入可展开的 <code>订阅分组</code> 卡片，以及全量频道页弹出自定义分类菜单。</td>
+              <td><span class="pill pill-accent">owner preference</span></td>
+              <td>主理人笔记与 4 张截图（<code class="nowrap-tok">img1–img4</code>），<span class="nowrap-tok">2026-12-12</span></td>
+            </tr>
+            <tr>
+              <td class="id-cell">E2</td>
+              <td>PocketTube（YouTube 订阅管理插件）在 Chrome 商店拥有 200,000+ 用户；基础分组免费，付费 Pro（官网 $3.99/月或 Patreon $3/月起）解锁嵌套子分组、自动标签、Deck 模式和图标库。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>Chrome Web Store / <a href="https://pockettube.io" target="_blank" rel="noopener">pockettube.io</a> / Patreon，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E3</td>
+              <td>PocketTube 仅支持 YouTube，没有官方 Twitter/X 版本。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>Chrome Web Store（PocketTube 开发者页面），2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E4</td>
+              <td>X 原生支持最多 1,000 个 Lists（每个最多 5,000 成员），Private Lists 不会通知被加入者；但桌面/移动端首页最多仅能置顶 5 个 Lists。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>twitterapi.io / unfollr.com / superlucky.me，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E5</td>
+              <td>X 用户在 Reddit（<code>r/Twitter</code>）频繁抱怨原生 Lists 无法批量勾选关注账号加入，且快速连续添加成员约到第 99 个时即遭遇报错锁定（“once I got to 99 I started to get this message that told me that I wasn’t allowed to add any user to that list”）。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>Reddit <code>r/Twitter</code> 独立用户发帖，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E6</td>
+              <td>XNote（Chrome 商店）提供给 X 账号写私密备注、昵称、颜色分组标签，支持浏览器 Side Panel 检索及本地 JSON / WebDAV 备份；免费版限 60 条手动备注与 60 条导入，Pro 版应用内付费解锁不限量。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>Chrome Web Store（XNote - Add User Notes to X/Twitter），<span class="nowrap-tok">2026-12-12</span></td>
+            </tr>
+            <tr>
+              <td class="id-cell">E7</td>
+              <td>X Pro（原 TweetDeck）已被纳入 X Premium 订阅（Web 端 $30/月或 $300/年），不包含在 $8/月 Plus 套餐中。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>techiefied.com / postey.ai / opentweet.io，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E8</td>
+              <td>Circleboom Twitter Management Pro 版定价约 $44.99/月（年付折合 $29.99/月），主打不互关清理、僵尸粉检测与批量取关。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>circleboom.com / masterblogging.com，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E9</td>
+              <td>X API 已取消旧版 Free/Basic 月费制，转为预付费按量计费：读取用户/关注关系 $0.010/个（1 万关注仅读取一次需 $100），读取推文 $0.005/条；且自助端已移除常规写操作。</td>
+              <td><span class="pill pill-success">observed</span></td>
+              <td>twexapi.io / lobstr.io / xcrop.io，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E10</td>
+              <td>Chrome 插件在 <code>x.com</code> 主动高频滚动抓取 DOM 或调用内部 GraphQL 违反 X 服务条款且面临风控/封号风险；但被动观察用户正常浏览的 DOM 并本地存储自定义数据零 API 费用且风险极低。</td>
+              <td><span class="pill pill-warn">agent inference</span></td>
+              <td>基于 E5、E9 与 X SPA/DOM 技术特征推断，2026-12-12</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E11</td>
+              <td>在 YouTube（PocketTube 20 万用户）与 X 备注（XNote Freemium 付费墙）均已验证需求的交集上，“X 站内可展开分组树 + 博主备注 + 批量归类抽屉”对重度 X 桌面用户具备明确付费潜力。</td>
+              <td><span class="pill pill-warn">agent inference</span></td>
+              <td>由 E2、E5、E6 推断（尚未经过真实用户付费测试）</td>
+            </tr>
+            <tr>
+              <td class="id-cell">E12</td>
+              <td>目标用户愿意在桌面端持续花时间维护手动分组，而不是仅停留在手机 X App 消费信息流。</td>
+              <td><span class="pill pill-danger">assumption</span></td>
+              <td>未验证假设（核心风险，见 H1 实验设计）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 2: ALTERNATIVES
+         ============================================================ -->
+    <section class="section" id="sec-alternatives">
+      <div class="section-head">
+        <h2>2. 竞品与替代方案分析（Alternatives）</h2>
+        <span class="section-kicker">覆盖 5 类真实替代路径（含原生方案与“什么都不做”）</span>
+      </div>
+
+      <div class="callout callout-accent">
+        <strong>行业标杆参照（跨平台）：PocketTube for YouTube</strong> — 200,000+ Chrome 用户，免费核心分组 + $3.99/月（Patreon $3/月起）Pro 解锁嵌套子分组与 Deck 模式（E2）。它证明了“平台原生关注体系太扁平 → 站内无感注入折叠文件夹 + 批量整理抽屉”是一门可持续的个人工具生意，而它在 X 平台处于空白状态（E3）。市场总规模与细分份额：<em>未找到可靠公开数据源（no source found）</em>。
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:18%;">替代方案</th>
+              <th style="width:16%;">定位与类型</th>
+              <th style="width:18%;">公开价格（来源/日期）</th>
+              <th style="width:22%;">核心优势</th>
+              <th style="width:26%;">关键短板（我们的切入点）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. X 原生 Lists</strong></td>
+              <td>平台自带替代品</td>
+              <td class="num-cell">$0（内置）<br><span style="color:var(--ink-muted);font-size:12px;">E4, 2026-12-12</span></td>
+              <td>原生支持服务端按组时间线、移动端 X App 同步、私密列表不通知对方。</td>
+              <td>首页最多置顶 5 个；<strong>无博主备注</strong>；无批量勾选/未分组视图；无右侧可展开文件夹树；快速批量添加约 99 人触发报错锁（E4, E5）。</td>
+            </tr>
+            <tr>
+              <td><strong>2. XNote Chrome 插件</strong></td>
+              <td>直接竞品（X 账号备注与标签）</td>
+              <td class="num-cell">免费 ≤60 条；Pro 应用内付费<br><span style="color:var(--ink-muted);font-size:12px;">E6, 2026-12-12</span></td>
+              <td>本地优先、支持私密备注/昵称/颜色标签、浏览器侧边栏搜索、JSON 与 WebDAV 备份。</td>
+              <td>交互停留在“浏览器外部侧边栏笔记本”，<strong>缺少 X 页面内右侧 PocketTube 式折叠展开文件夹</strong>、缺少拖拽排序与 <code>全部/本组/未分组</code> 批量抽屉、缺少一键按组看推文。</td>
+            </tr>
+            <tr>
+              <td><strong>3. X Pro（原 TweetDeck）</strong></td>
+              <td>高阶多列阅读工具</td>
+              <td class="num-cell">$30/月（含于 X Premium）<br><span style="color:var(--ink-muted);font-size:12px;">E7, 2026-12-12</span></td>
+              <td>多列并行实时监控 Lists 与搜索流，适合高频舆情/交易员。</td>
+              <td>价格高昂（约为 PocketTube 的 8 倍）；仍继承 X Lists 整理难的问题；无博主备注；必须脱离主站使用。</td>
+            </tr>
+            <tr>
+              <td><strong>4. Circleboom / WN Following Manager</strong></td>
+              <td>关注清理与增长工具</td>
+              <td class="num-cell">$29.99–$44.99/月（Circleboom）<br><span style="color:var(--ink-muted);font-size:12px;">E8, 2026-12-12</span></td>
+              <td>擅长扫描不互关、僵尸号、批量取关与导出统计。</td>
+              <td>为“涨粉/清理”而非“日常按领域阅读与知识归档”设计；月费高，无站内分组侧边栏与博主备注。</td>
+            </tr>
+            <tr>
+              <td><strong>5. 什么都不做 / 手动 Obsidian &amp; Notion 表</strong></td>
+              <td>手工替代与维持现状</td>
+              <td class="num-cell">$0</td>
+              <td>在 Obsidian/Notion 里笔记自由度最高，零账号风险。</td>
+              <td>完全脱离 <code>x.com</code> 浏览现场；刷到陌生 handle 时无法立刻看到备注，新关注后懒得切窗口记录，通常两周内弃用 <span class="nowrap-tok">（agent inference）</span>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top: var(--sp-4);">
+        <h3>差异化战略定位结论</h3>
+        <p>
+          我们不与 Circleboom 拼“批量取关/增长黑客”，也不与 X Pro 拼“多列实时监控大屏”，而是精准占领 <strong>X 原生 Lists 与 XNote 之间的结构性空白</strong>：做 <strong>“长在 X 页面里的 PocketTube + 博主备忘录”</strong>——把文件夹树直接种进 X 右侧栏，把 <code>未分组</code> 批量整理抽屉与行内备注无缝融合，并且以 <strong>零官方 API 成本、零自动写操作封号风险</strong> 的轻架构实现 $3–$4/月级（或一次性买断）的高性价比个人效率体验。
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 3: SEGMENT & BEACHHEAD
+         ============================================================ -->
+    <section class="section" id="sec-segment">
+      <div class="section-head">
+        <h2>3. 目标客群与滩头阵地（Segment）</h2>
+        <span class="section-kicker">4 个行为细分客群 · 评分刻度：每项 1–5 分，总分 /20（全部标注为基于证据的假设）</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card">
+          <h3 style="margin-top:0;font-size:var(--text-base);">滩头阵地四维评分对比（刻度：0–20 总分，假设）</h3>
+          <div class="chart-legend" aria-label="图例">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-ours)"></span>痛点紧迫度 (1–5)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-lists)"></span>付费意愿 (1–5)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-xnote)"></span>可赢份额 (1–5)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-xpro)"></span>口碑传播 (1–5)</span>
+          </div>
+          <!-- Horizontal Stacked Bar Chart (dataviz compliant: 1 axis, clear scale, neutral text) -->
+          <svg viewBox="0 0 520 220" width="100%" role="img" aria-label="四个客群的滩头阵地评分条形图">
+            <!-- Grid lines at 0, 5, 10, 15, 20 -->
+            <g stroke="#E2E6EC" stroke-width="1">
+              <line x1="150" y1="16" x2="150" y2="184" />
+              <line x1="230" y1="16" x2="230" y2="184" />
+              <line x1="310" y1="16" x2="310" y2="184" />
+              <line x1="390" y1="16" x2="390" y2="184" />
+              <line x1="470" y1="16" x2="470" y2="184" />
+            </g>
+            <!-- X Axis Labels -->
+            <g fill="#5B6472" font-size="11" text-anchor="middle">
+              <text x="150" y="202">0</text>
+              <text x="230" y="202">5</text>
+              <text x="310" y="202">10</text>
+              <text x="390" y="202">15</text>
+              <text x="470" y="202">20 分</text>
+            </g>
+            <!-- Segment A: 5+4+4+5 = 18 -->
+            <text x="142" y="42" fill="#111827" font-size="12" font-weight="600" text-anchor="end">A. 信息情报型桌面用户 ★</text>
+            <rect x="150" y="26" width="80" height="22" rx="2" fill="#165FB3" />
+            <rect x="230" y="26" width="64" height="22" fill="#0F766E" />
+            <rect x="294" y="26" width="64" height="22" fill="#7C3AED" />
+            <rect x="358" y="26" width="80" height="22" rx="2" fill="#C2410C" />
+            <text x="446" y="42" fill="#111827" font-size="12" font-weight="600">18/20</text>
+
+            <!-- Segment B: 4+5+2+3 = 14 -->
+            <text x="142" y="84" fill="#4B5563" font-size="12" text-anchor="end">B. 社媒运营与 KOL/BD</text>
+            <rect x="150" y="68" width="64" height="22" rx="2" fill="#165FB3" />
+            <rect x="214" y="68" width="80" height="22" fill="#0F766E" />
+            <rect x="294" y="68" width="32" height="22" fill="#7C3AED" />
+            <rect x="326" y="68" width="48" height="22" rx="2" fill="#C2410C" />
+            <text x="382" y="84" fill="#4B5563" font-size="12">14/20</text>
+
+            <!-- Segment C: 3+2+3+3 = 11 -->
+            <text x="142" y="126" fill="#4B5563" font-size="12" text-anchor="end">C. 泛兴趣轻度冲浪用户</text>
+            <rect x="150" y="110" width="48" height="22" rx="2" fill="#165FB3" />
+            <rect x="198" y="110" width="32" height="22" fill="#0F766E" />
+            <rect x="230" y="110" width="48" height="22" fill="#7C3AED" />
+            <rect x="278" y="110" width="48" height="22" rx="2" fill="#C2410C" />
+            <text x="334" y="126" fill="#4B5563" font-size="12">11/20</text>
+
+            <!-- Segment D: 3+5+1+1 = 10 -->
+            <text x="142" y="168" fill="#4B5563" font-size="12" text-anchor="end">D. 机构/团队舆情监控</text>
+            <rect x="150" y="152" width="48" height="22" rx="2" fill="#165FB3" />
+            <rect x="198" y="152" width="80" height="22" fill="#0F766E" />
+            <rect x="278" y="152" width="16" height="22" fill="#7C3AED" />
+            <rect x="294" y="152" width="16" height="22" rx="2" fill="#C2410C" />
+            <text x="318" y="168" fill="#4B5563" font-size="12">10/20</text>
+          </svg>
+        </div>
+
+        <div class="card">
+          <h3>推荐滩头阵地：Segment A（重度信息情报型 X 桌面用户）</h3>
+          <p>
+            <strong>典型画像：</strong>AI/科技从业者、独立开发者、投研/Crypto 分析师、内容创作者（也正是你截图中同时关注 <code>AI概念 / AI工程 / 播客 / 数码 / SMT</code> 的典型使用形态）。他们在桌面浏览器每天打开 X，关注 200–2,000+ 跨领域中英文账号，把 X 当成核心情报雷达而非纯娱乐消遣。
+          </p>
+          <p>
+            <strong>为何胜过次选（Segment B 社媒运营/BD）：</strong>Segment B 虽然付费意愿更高（5/5），但他们刚需的是 DM 自动跟进、互动提醒、团队共享 CRM 与发帖排期（竞品密集且高度依赖后端/API）；而 Segment A 只需要极致的<strong>站内分类整理 + 博主备注 + 按主题查阅</strong>，纯本地插件即可完整交付，且这群人本身就在 X、Product Hunt、V2EX、即刻和 GitHub 活跃，最容易在好用时自发发帖推荐。
+          </p>
+          <p style="font-size:var(--text-xs);color:var(--ink-muted);">
+            注：以上 4 项评分均为基于 E1、E2、E5、E6、E7 推导的假设，需通过 10–15 位目标用户访谈与首版实测校准。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 4: VALUE PROPOSITION & VALUE CURVE
+         ============================================================ -->
+    <section class="section" id="sec-value">
+      <div class="section-head">
+        <h2>4. 价值主张与蓝海价值曲线（Value Proposition &amp; Value Curve）</h2>
+        <span class="section-kicker">仅针对滩头客群 Segment A · 价值曲线刻度 0–100（标注为假设）</span>
+      </div>
+
+      <div class="card" style="margin-bottom: var(--sp-4);">
+        <h3>六段式 JTBD 价值主张（Segment A：重度信息情报型 X 桌面用户）</h3>
+        <div class="table-scroll" style="box-shadow:none;">
+          <table>
+            <tbody>
+              <tr>
+                <th style="width:140px;">1. Who（谁）</th>
+                <td>关注 200–2,000+ 跨领域账号、在桌面浏览器把 X 当作每日情报雷达的 AI/科技从业者、独立开发者与投研/创作者。</td>
+              </tr>
+              <tr>
+                <th>2. Why（核心任务）</th>
+                <td>快速按主题查阅某类博主动态，并随时记住每个陌生英文 handle 背后的身份与擅长领域，避免信息过载与“关注了却忘了是谁”。</td>
+              </tr>
+              <tr>
+                <th>3. What before（现状摩擦）</th>
+                <td>原生 <code>Following</code> 信息流杂乱无章；X Lists 最多置顶 5 个、无博主备注、无法按“未分组”批量整理且批量添加触发限流（E4, E5）；在 Notion/Obsidian 手动建表脱离 X 页面极易荒废。</td>
+              </tr>
+              <tr>
+                <th>4. How（我们的解法）</th>
+                <td>在 <code>x.com</code> 右侧栏直接注入 PocketTube 风格可展开 <code>订阅分组</code> 卡片 + 全屏管理弹窗：支持拖拽排序文件夹、行内编辑博主备注、<code>全部/本组/未分组</code> 批量勾选抽屉，以及零封号风险的一键按组看最新推文。</td>
+              </tr>
+              <tr>
+                <th>5. What after（理想结果）</th>
+                <td>打开 X 首屏即可按领域折叠/展开所有关注的博主，扫一眼备注立刻想起“他是谁”，3 秒切入专题流看更新，新关注随手归类零积压。</td>
+              </tr>
+              <tr>
+                <th>6. Alternatives（为何选我们）</th>
+                <td>比 X 原生 Lists 多出站内展开树、博主备注与批量归类；比 XNote 多出原生右侧栏文件夹体系与按组阅读入口；比 X Pro（$30/月）便宜近 8 倍且不脱离主站。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:var(--sp-3);padding:var(--sp-3);background:var(--bg-wash-accent);border-radius:var(--r-btn);color:var(--ink-primary);">
+          <strong>一句话价值主张：</strong>对于把 X 当作信息雷达的重度桌面用户，<strong>TwitterSubManage</strong> 是长在 X 页面里的 PocketTube，让你用可拖拽文件夹、博主备注与批量归类抽屉替代难用的 X 原生 Lists，3 秒按主题找人看更新。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="chart-card">
+          <h3 style="margin-top:0;font-size:var(--text-base);">蓝海价值曲线（刻度 0–100，按 Segment A 重要度排序，假设评分）</h3>
+          <div class="chart-legend" aria-label="价值曲线图例">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-ours)"></span>TwitterSubManage (规划)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-lists)"></span>X 原生 Lists</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-xnote)"></span>XNote 插件</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-xpro)"></span>X Pro ($30/月)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--series-none)"></span>什么都不做</span>
+          </div>
+          <!-- SVG Value Curve: x positions = 65, 145, 225, 305, 385, 465; y = 210 - (score * 1.8) -->
+          <svg viewBox="0 0 520 265" width="100%" role="img" aria-label="TwitterSubManage 与 4 个替代方案的价值曲线对比图">
+            <g stroke="#E2E6EC" stroke-width="1">
+              <line x1="45" y1="30" x2="490" y2="30" />
+              <line x1="45" y1="75" x2="490" y2="75" />
+              <line x1="45" y1="120" x2="490" y2="120" />
+              <line x1="45" y1="165" x2="490" y2="165" />
+              <line x1="45" y1="210" x2="490" y2="210" />
+            </g>
+            <g fill="#5B6472" font-size="10" text-anchor="end">
+              <text x="38" y="34">100</text>
+              <text x="38" y="79">75</text>
+              <text x="38" y="124">50</text>
+              <text x="38" y="169">25</text>
+              <text x="38" y="214">0</text>
+            </g>
+            <!-- X Lists: 55, 5, 15, 20, 95, 100 -->
+            <polyline fill="none" stroke="#0F766E" stroke-width="2.2"
+              points="65,111 145,201 225,183 305,174 385,39 465,30" />
+            <!-- Doing Nothing: 15, 10, 5, 5, 100, 100 (drawn dashed on top with 2px offset at shared 100 so both stay legible) -->
+            <polyline fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="5 4"
+              points="65,183 145,192 225,201 305,201 385,28 465,28" />
+            <!-- X Pro: 75, 5, 20, 50, 60, 15 -->
+            <polyline fill="none" stroke="#C2410C" stroke-width="2"
+              points="65,75 145,201 225,174 305,120 385,102 465,183" />
+            <!-- XNote: 40, 85, 35, 45, 75, 80 -->
+            <polyline fill="none" stroke="#7C3AED" stroke-width="2"
+              points="65,138 145,57 225,147 305,129 385,75 465,66" />
+            <!-- Ours: 92, 95, 90, 88, 90, 85 -->
+            <polyline fill="none" stroke="#165FB3" stroke-width="3.2"
+              points="65,44.4 145,39 225,48 305,51.6 385,48 465,57" />
+            <!-- Data points for Ours -->
+            <g fill="#165FB3">
+              <circle cx="65" cy="44.4" r="4" />
+              <circle cx="145" cy="39" r="4" />
+              <circle cx="225" cy="48" r="4" />
+              <circle cx="305" cy="51.6" r="4" />
+              <circle cx="385" cy="48" r="4" />
+              <circle cx="465" cy="57" r="4" />
+            </g>
+            <!-- X axis factor labels (neutral text color only) -->
+            <g fill="#111827" font-size="10.5" text-anchor="middle">
+              <text x="65" y="232">按主题快速</text><text x="65" y="246">找人看更新</text>
+              <text x="145" y="232">一眼记起</text><text x="145" y="246">博主备注</text>
+              <text x="225" y="232">存量批量</text><text x="225" y="246">整理归类</text>
+              <text x="305" y="232">拖拽排序</text><text x="305" y="246">结构自由</text>
+              <text x="385" y="232">账号安全</text><text x="385" y="246">原生融入</text>
+              <text x="465" y="232">个人价格</text><text x="465" y="246">友好度</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="card">
+          <h3>价值曲线解读与蓝海四步动作</h3>
+          <div class="table-scroll" style="box-shadow:none;margin-bottom:var(--sp-3);">
+            <table>
+              <thead>
+                <tr>
+                  <th>用户需求因子（0–100 假设）</th>
+                  <th>我们</th>
+                  <th>Lists</th>
+                  <th>XNote</th>
+                  <th>X Pro</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>按主题快速找人看更新</td><td class="num-cell"><strong>92</strong></td><td class="num-cell">55</td><td class="num-cell">40</td><td class="num-cell">75</td></tr>
+                <tr><td>一眼记起博主是谁（备注）</td><td class="num-cell"><strong>95</strong></td><td class="num-cell">5</td><td class="num-cell">85</td><td class="num-cell">5</td></tr>
+                <tr><td>存量关注批量归类整理</td><td class="num-cell"><strong>90</strong></td><td class="num-cell">15</td><td class="num-cell">35</td><td class="num-cell">20</td></tr>
+                <tr><td>拖拽排序与多分组自由度</td><td class="num-cell"><strong>88</strong></td><td class="num-cell">20</td><td class="num-cell">45</td><td class="num-cell">50</td></tr>
+                <tr><td>账号安全与原生无割裂（必备）</td><td class="num-cell"><strong>90</strong></td><td class="num-cell">95</td><td class="num-cell">75</td><td class="num-cell">60</td></tr>
+                <tr><td>个人价格友好度（越便宜越高）</td><td class="num-cell"><strong>85</strong></td><td class="num-cell">100</td><td class="num-cell">80</td><td class="num-cell">15</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>必须遥遥领先：</strong>“博主备注（95）”+“存量批量归类（90）”+“拖拽折叠树（88）”三位一体。<br />
+            <strong>保持持平（必备项）：</strong>账号安全与原生页面融入（绝不做自动写接口冒封号风险）。<br />
+            <strong>刻意不竞争：</strong>批量取关分析、AI 自动回复/发帖排期、多列大屏监控与团队权限（明确剔除，换取极低成本与极简体验）。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 5: RECOMMENDATION & IMPACT-EFFORT GRID
+         ============================================================ -->
+    <section class="section" id="sec-recommendation">
+      <div class="section-head">
+        <h2>5. 推荐方案与架构对比（Recommendation）</h2>
+        <span class="section-kicker">两条真实架构路线对比 · 工时为 Agent 构建小时（假设估算）与墙钟时间分列</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: var(--sp-4);">
+        <div class="card" style="border-color: var(--accent); border-width: 2px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:var(--sp-2);">
+            <h3 style="margin:0;">方向 A：本地优先 Chrome 插件（推荐）</h3>
+            <span class="pill pill-accent">推荐首版</span>
+          </div>
+          <p><strong>核心定位：</strong>纯前端 Chrome Extension (MV3) + Shadow DOM 原生注入 <code>x.com</code>，零服务器依赖、零 X API 费用、零自动写操作封号风险。</p>
+          <p><strong>首版（v1）交付范围：</strong></p>
+          <ul style="margin:0 0 var(--sp-3);padding-left:18px;font-size:var(--text-sm);color:var(--ink-secondary);">
+            <li>X 右侧栏 <code>订阅分组</code> 折叠/展开卡片（支持拖拽/上下排序、计数、行内备注提示、直达主页）。</li>
+            <li>全屏管理弹窗 <code>分组</code> Tab（创建/重命名/删除/拖拽排序文件夹、展开看组内账号与备注）。</li>
+            <li>右侧 <code>为“X”选择账号</code> 批量归类抽屉（<code>全部 / 本组 / 未分组</code> 筛选 + 搜索 + 勾选）。</li>
+            <li>全屏管理弹窗 <code>账号</code> Tab（全量列表拖拽/排序、行内弹出多选自定义分类菜单、行内编辑备注）。</li>
+            <li>博主主页与 <code>Following</code> 列表页一键“分组/备注”按钮 + 被动/用户触发慢速安全采集关注列表 + JSON 备份 + 一键按组打开 X 原生搜索流（<code>from:a OR from:b</code>）或绑定已有 X Private List 链接。</li>
+          </ul>
+          <p><strong>刻意不做（留待 v2 / Pro）：</strong>后端云账号体系、自动写入 X List 接口、手机 App、AI 自动打标签/总结推文、嵌套二级子分组、团队协作。</p>
+          <p style="font-size:var(--text-xs);color:var(--ink-muted);border-top:1px solid var(--border-hairline);padding-top:var(--sp-2);">
+            <strong>工作量估算（假设）：</strong>6–10 Agent 构建小时；墙钟时间约 1–2 天（含独立评审与 <code>x.com</code> 实测）。<br />
+            <strong>持续运维义务：</strong>$0/月服务器费；Chrome Web Store 一次性 $5 注册费；每月约 1–2 小时巡检 X 页面 DOM 选择器兼容性。
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:var(--sp-2);">
+            <h3 style="margin:0;">方向 B：X List 双向同步 + 云端账号版</h3>
+            <span class="pill">备选 / 后期演进</span>
+          </div>
+          <p><strong>核心定位：</strong>在方向 A 基础上，引入云端登录（Clerk/Supabase）、跨设备云端实时同步，以及自动把本地文件夹同步写入 X 原生 Private Lists（从而实现手机 X App 同步看）。</p>
+          <p><strong>核心收益：</strong>真正打通“桌面整理 → 手机端随时按分组刷 X”的跨端闭环，且多台电脑免手动导出导入。</p>
+          <p><strong>核心代价与风险：</strong></p>
+          <ul style="margin:0 0 var(--sp-3);padding-left:18px;font-size:var(--text-sm);color:var(--ink-secondary);">
+            <li>需要模拟调用 X 内部 GraphQL 写接口（如 <code>ListAddMember</code>），存在明确的限流与账号封禁风险（E5, E10）。</li>
+            <li>首版即引入后端数据库、身份认证、隐私合规与订阅计费基础设施，验证周期拉长 3 倍。</li>
+          </ul>
+          <p style="font-size:var(--text-xs);color:var(--ink-muted);border-top:1px solid var(--border-hairline);padding-top:var(--sp-2);">
+            <strong>工作量估算（假设）：</strong>18–26 Agent 构建小时；墙钟时间约 4–7 天。<br />
+            <strong>持续运维义务：</strong>Supabase + 认证服务 + 域名/托管 + 高频追踪 X 内部 GraphQL 写接口变更与限流策略。
+          </p>
+        </div>
+      </div>
+
+      <div class="callout callout-accent">
+        <strong>为什么推荐方向 A：</strong>你的核心痛点完全发生在 <code>x.com</code> 桌面浏览与管理现场（E1）。方向 A 用 1/3 的时间、零后端费用和零封号风险，即可交付 100% 还原并超越 PocketTube 交互体验的可上线产品；手机端阅读诉求在 v1 可通过“手动绑定已有 X Private List URL”零风险过渡，等真实用户验证留存与付费意愿（H1, H2）后，再决定是否投入方向 B 的云端与同步基建。<em>（注：v1 不内嵌任何 AI Agent，因此不产生 LLM 调用成本与误操作风险；AI 依据 Bio 自动建议分组列为 v2 候选项。）</em>
+      </div>
+
+      <!-- 3x3 Impact and Effort Grid -->
+      <div class="chart-card">
+        <h3 style="margin-top:0;font-size:var(--text-base);">影响力 × 开发成本 3×3 优先级矩阵（标注 “Do First”）</h3>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--bg-wash-accent);border:1.5px solid var(--accent)"></span>先做（Do First — v1 核心交付）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--bg-surface);border:1px solid var(--border-strong)"></span>纳入 v1 收尾或 v2 迭代</span>
+        </div>
+        <div class="ie-grid-wrap">
+          <div class="ie-y-label">用户可见价值 / 影响力 ↑</div>
+          <div class="ie-grid">
+            <!-- Row 1: High Impact -->
+            <div class="ie-cell ie-cell-dofirst">
+              <div class="ie-cell-title"><span>高价值 · 低成本</span><span class="pill pill-accent">Do First</span></div>
+              <div class="ie-item">右侧栏 <code>订阅分组</code> 展开卡片</div>
+              <div class="ie-item">单博主自定义备注 + 卡片内展示</div>
+              <div class="ie-item">主页/关注页快捷打分组按钮</div>
+            </div>
+            <div class="ie-cell ie-cell-dofirst">
+              <div class="ie-cell-title"><span>高价值 · 中成本</span><span class="pill pill-accent">Do First</span></div>
+              <div class="ie-item">全屏管理弹窗（分组拖拽排序+展开）</div>
+              <div class="ie-item"><code>全部/本组/未分组</code> 批量抽屉</div>
+              <div class="ie-item">全量账号表 + 弹出自定义多选分类</div>
+            </div>
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>高价值 · 高成本</span><span class="pill">v2 待验证</span></div>
+              <div class="ie-item">自动双向同步 X Private List</div>
+              <div class="ie-item">跨端云同步（Supabase/WebDAV）</div>
+            </div>
+
+            <!-- Row 2: Medium Impact -->
+            <div class="ie-cell ie-cell-dofirst">
+              <div class="ie-cell-title"><span>中价值 · 低成本</span><span class="pill pill-accent">Do First</span></div>
+              <div class="ie-item">一键按组打开 X <code>from:</code> 最新流</div>
+              <div class="ie-item">JSON 本地一键导出/导入备份</div>
+            </div>
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>中价值 · 中成本</span><span class="pill">v1.1 / Pro</span></div>
+              <div class="ie-item">用户触发慢速安全采集 /following</div>
+              <div class="ie-item">嵌套二级子分组与自定义图标</div>
+              <div class="ie-item">分组绑定已有 X Private List URL</div>
+            </div>
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>中价值 · 高成本</span><span class="pill">v2+</span></div>
+              <div class="ie-item">按 Bio 本地/AI 智能推荐分组</div>
+              <div class="ie-item">类 TweetDeck 多列分组阅读视图</div>
+            </div>
+
+            <!-- Row 3: Low Impact -->
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>低价值 · 低成本</span><span class="pill">暂缓</span></div>
+              <div class="ie-item">文件夹颜色主题与紧凑模式切换</div>
+            </div>
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>低价值 · 中成本</span><span class="pill">不做</span></div>
+              <div class="ie-item">未互关统计与批量取关工具</div>
+            </div>
+            <div class="ie-cell">
+              <div class="ie-cell-title"><span>低价值 · 高成本</span><span class="pill">不做</span></div>
+              <div class="ie-item">独立 Next.js 后端站点 / 手机 App</div>
+            </div>
+          </div>
+        </div>
+        <div class="ie-x-labels">
+          <span></span>
+          <span>低成本（&lt; 2h）</span>
+          <span>中成本（2–5h）</span>
+          <span>高成本（&gt; 5h / 持续运维）</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 6: JOBS MAP & REQUIREMENT EVIDENCE
+         ============================================================ -->
+    <section class="section" id="sec-jobs">
+      <div class="section-head">
+        <h2>6. 核心任务地图与需求溯源（Jobs Map）</h2>
+        <span class="section-kicker">先定义用户任务，再为每个核心任务绘制 1 张高保真界面</span>
+      </div>
+
+      <div class="table-scroll" style="margin-bottom: var(--sp-4);">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px;">Job #</th>
+              <th style="width:32%;">用户视角任务（原话转述）</th>
+              <th style="width:20%;">对应界面</th>
+              <th style="width:24%;">界面回答的唯一问题</th>
+              <th style="width:18%;">主操作（Primary Action）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id-cell">#1</td>
+              <td>刷 X 时在右侧随时展开某个专题分组，看里面有哪些博主和备注，快速进主页或看本组更新。</td>
+              <td><strong>Screen 1</strong>：X 右侧栏 <code>订阅分组</code> 卡片</td>
+              <td>“这个领域我关注了哪些博主，他们分别是干嘛的？”</td>
+              <td>展开分组 / 点击「看本组推文」</td>
+            </tr>
+            <tr>
+              <td class="id-cell">#2</td>
+              <td>新建和管理所有主题文件夹，用鼠标拖拽上下排列顺序，并展开查看组内博主与备注。</td>
+              <td><strong>Screen 2</strong>：管理弹窗 — <code>分组</code> Tab</td>
+              <td>“我的专题分类结构与优先级是怎么排的？”</td>
+              <td><code>+ 创建新分组</code> / 拖拽手柄排序</td>
+            </tr>
+            <tr>
+              <td class="id-cell">#3</td>
+              <td>面对上百个存量关注，快速筛选出未分组账号并批量勾选归类到指定文件夹。</td>
+              <td><strong>Screen 3</strong>：右侧批量归类抽屉</td>
+              <td>“还有哪些未分组的博主应该收进这个文件夹？”</td>
+              <td>切到 <code>未分组</code> 并批量勾选</td>
+            </tr>
+            <tr>
+              <td class="id-cell">#4</td>
+              <td>在全量账号表里浏览和排序所有关注博主，行内点击弹出自定义分类多选菜单并随时写备注。</td>
+              <td><strong>Screen 4</strong>：管理弹窗 — <code>账号</code> Tab</td>
+              <td>“这个博主是谁、属于哪几个分组、我给他记了什么备注？”</td>
+              <td>点击分组列弹框打标 / 编辑备注</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>需求证据标注（已验证 / 主理人提出 / 假设）与首版剔除触发条件</h3>
+        <div class="table-scroll" style="box-shadow:none;">
+          <table>
+            <thead>
+              <tr>
+                <th>需求项</th>
+                <th>证据来源标注</th>
+                <th>首版去留</th>
+                <th>回流触发条件（若首版不做）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>新建/展开文件夹、拖拽排序、右侧栏卡片、全量账号多选分类弹框、博主备注</td>
+                <td><span class="pill pill-accent">asked for by owner</span> + <span class="pill pill-success">seen in use</span> (E1, E2, E6)</td>
+                <td><strong>v1 核心保留</strong></td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td>一键按组打开 X <code>from:</code> 最新流 / 绑定 X Private List</td>
+                <td><span class="pill pill-warn">assumed</span>（补齐 X 与 YouTube 浏览差异）</td>
+                <td><strong>v1 轻量保留</strong>（&lt;1.5h）</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td>嵌套二级子分组与百万图标库</td>
+                <td><span class="pill pill-success">seen in use</span> (PocketTube Pro, E2)</td>
+                <td><strong>v1 暂不做</strong>（Pro 候选项）</td>
+                <td>≥3 位种子用户反馈一级文件夹超过 15 个难以管理</td>
+              </tr>
+              <tr>
+                <td>自动同步写入 X 原生 Private List</td>
+                <td><span class="pill pill-warn">assumed</span></td>
+                <td><strong>v1 暂不做</strong>（防封号）</td>
+                <td>≥50% 种子用户明确因“手机 X App 看不到分组”而放弃使用</td>
+              </tr>
+              <tr>
+                <td>AI 根据博主 Bio 自动推荐分组与备注</td>
+                <td><span class="pill pill-warn">assumed</span></td>
+                <td><strong>v1 暂不做</strong></td>
+                <td>实测中超过一半用户在整理前 30 个存量关注时中途放弃</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 7: HIGH-FIDELITY INTERACTIVE KEY SCREENS
+         ============================================================ -->
+    <section class="section" id="sec-screens">
+      <div class="section-head">
+        <h2>7. 关键界面高保真原型（Key Screens — 可直接点击交互）</h2>
+        <span class="section-kicker">1:1 映射 4 个核心任务 · 严格对齐 X Dark 主题与 PocketTube 熟悉结构 · 全部使用虚构示例数据</span>
+      </div>
+
+      <!-- SCREEN 1: JOB #1 -->
+      <article class="screen-block" aria-label="Screen 1: X 右侧栏订阅分组卡片">
+        <div class="screen-header">
+          <div class="screen-header-left">
+            <span class="pill pill-accent">Job #1</span>
+            <h3>Screen 1：X 页面右侧栏 <code>订阅分组</code> 展开卡片（原生深色融入）</h3>
+          </div>
+          <span class="pill">示例数据（虚构账号 · 可点击展开/收起与测试按组看推文）</span>
+        </div>
+        <div class="screen-stage">
+          <div class="x-shell">
+            <!-- Left Nav -->
+            <div class="x-left-rail" aria-label="X 左侧导航示意">
+              <div style="font-size:18px;font-weight:800;padding:4px 10px 8px;">𝕏</div>
+              <div class="x-nav-item">Home</div>
+              <div class="x-nav-item">Explore</div>
+              <div class="x-nav-item">Notifications</div>
+              <div class="x-nav-item">Lists</div>
+              <div class="x-nav-item x-nav-item-active">Profile / Following</div>
+            </div>
+
+            <!-- Center Column -->
+            <div class="x-center-col">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div>
+                  <div style="font-weight:700;font-size:15px;">Demo Reader（示例用户）</div>
+                  <div style="font-size:12px;color:var(--x-ink-sec);">@demo_reader.example · 112 Following</div>
+                </div>
+                <button type="button" class="x-btn" id="s1-sync-btn">安全导入当前页</button>
+              </div>
+              <div class="x-tabs">
+                <div class="x-tab">Verified Followers</div>
+                <div class="x-tab">Followers</div>
+                <div class="x-tab x-tab-active">Following</div>
+              </div>
+
+              <div class="x-filter-banner" id="s1-filter-banner">
+                <span id="s1-filter-text">正在查看分组「AI工程」最新推文流（零 API：X 原生 <code>from:</code> 查询）</span>
+                <button type="button" class="x-btn" id="s1-clear-filter">返回全部</button>
+              </div>
+
+              <div class="x-user-row" data-groups="AI工程,AI概念">
+                <span class="x-avatar av-blue">ML</span>
+                <div class="x-user-body">
+                  <div class="x-user-top">
+                    <div><span class="x-name">Lin Chen</span> <span class="x-handle">@lin_ml_notes.example</span></div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <span class="x-inline-tag">AI工程</span>
+                      <span class="x-inline-tag">AI概念</span>
+                    </div>
+                  </div>
+                  <div class="x-bio">Writing practical LLM post-training, evals &amp; inference benchmarks.</div>
+                  <div class="x-note-chip">备注：大模型微调与推理优化干货，架构图非常清晰</div>
+                </div>
+              </div>
+
+              <div class="x-user-row" data-groups="播客">
+                <span class="x-avatar av-purple">PS</span>
+                <div class="x-user-body">
+                  <div class="x-user-top">
+                    <div><span class="x-name">Product Signal Pod</span> <span class="x-handle">@podcast_signal.example</span></div>
+                    <span class="x-inline-tag">播客</span>
+                  </div>
+                  <div class="x-bio">Weekly interviews with product leaders and indie founders.</div>
+                  <div class="x-note-chip">备注：每周二更新，适合通勤听产品增长访谈</div>
+                </div>
+              </div>
+
+              <div class="x-user-row" data-groups="汽车">
+                <span class="x-avatar av-teal">EV</span>
+                <div class="x-user-body">
+                  <div class="x-user-top">
+                    <div><span class="x-name">EV Teardown Lab</span> <span class="x-handle">@ev_teardown.example</span></div>
+                    <span class="x-inline-tag">汽车</span>
+                  </div>
+                  <div class="x-bio">Battery thermal design, 800V architecture and road test data.</div>
+                  <div class="x-note-chip">备注：纯电三电拆解与实测续航数据博主</div>
+                </div>
+              </div>
+
+              <div class="x-user-row" data-groups="SMT">
+                <span class="x-avatar av-amber">PB</span>
+                <div class="x-user-body">
+                  <div class="x-user-top">
+                    <div><span class="x-name">PCB Bench Notes</span> <span class="x-handle">@pcb_bench.example</span></div>
+                    <span class="x-inline-tag">SMT</span>
+                  </div>
+                  <div class="x-bio">SMT reflow profiles, DFM mistakes and hardware assembly logs.</div>
+                  <div class="x-note-chip">备注：贴片工艺与回流焊良率排查案例</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Sidebar: Injected PocketTube-style Widget -->
+            <div class="x-right-rail">
+              <div class="x-card x-card-accent" aria-label="注入的订阅分组卡片">
+                <div class="x-card-head">
+                  <div class="x-card-title">
+                    <span>订阅分组</span>
+                    <span style="font-size:11px;font-weight:400;color:var(--x-ink-sec);">7 组 · 31 账号</span>
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    <a href="#screen-2" class="x-btn" style="text-decoration:none;">管理弹窗 ↗</a>
+                  </div>
+                </div>
+
+                <div id="s1-folder-list">
+                  <!-- Folder 1 (Open by default) -->
+                  <div class="x-folder-item is-open" data-folder="AI工程">
+                    <button type="button" class="x-folder-row" aria-expanded="true">
+                      <span class="x-folder-left">
+                        <span class="js-chev">▾</span>
+                        <span>AI工程</span>
+                      </span>
+                      <span class="x-folder-right">
+                        <span>2</span>
+                      </span>
+                    </button>
+                    <div class="x-folder-members">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-right:4px;">
+                        <span style="font-size:11px;color:var(--x-ink-sec);">点击成员进主页，或看本组流</span>
+                        <button type="button" class="x-btn x-btn-primary js-view-feed" data-group="AI工程" style="min-height:24px;padding:0 8px;">看本组推文</button>
+                      </div>
+                      <div class="x-member-row">
+                        <div class="x-member-info">
+                          <span class="x-avatar x-avatar-sm av-blue">ML</span>
+                          <div>
+                            <div style="font-size:12px;color:var(--x-ink);">Lin Chen</div>
+                            <div class="x-member-note">大模型微调与推理优化干货</div>
+                          </div>
+                        </div>
+                        <span class="x-dot" title="今日有浏览更新"></span>
+                      </div>
+                      <div class="x-member-row">
+                        <div class="x-member-info">
+                          <span class="x-avatar x-avatar-sm av-slate">KS</span>
+                          <div>
+                            <div style="font-size:12px;color:var(--x-ink);">Kyle Systems</div>
+                            <div class="x-member-note">Agent 评测与 CUDA 工程笔记</div>
+                          </div>
+                        </div>
+                        <span class="x-dot" title="今日有浏览更新"></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Folder 2 -->
+                  <div class="x-folder-item" data-folder="播客">
+                    <button type="button" class="x-folder-row" aria-expanded="false">
+                      <span class="x-folder-left">
+                        <span class="js-chev">▸</span>
+                        <span>播客</span>
+                      </span>
+                      <span class="x-folder-right"><span>4</span></span>
+                    </button>
+                    <div class="x-folder-members">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-right:4px;">
+                        <span style="font-size:11px;color:var(--x-ink-sec);">已绑定私密 List</span>
+                        <button type="button" class="x-btn x-btn-primary js-view-feed" data-group="播客" style="min-height:24px;padding:0 8px;">看本组推文</button>
+                      </div>
+                      <div class="x-member-row">
+                        <div class="x-member-info">
+                          <span class="x-avatar x-avatar-sm av-purple">PS</span>
+                          <div>
+                            <div style="font-size:12px;color:var(--x-ink);">Product Signal Pod</div>
+                            <div class="x-member-note">每周二更新，产品增长访谈</div>
+                          </div>
+                        </div>
+                        <span class="x-dot"></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Folder 3 -->
+                  <div class="x-folder-item" data-folder="汽车">
+                    <button type="button" class="x-folder-row" aria-expanded="false">
+                      <span class="x-folder-left">
+                        <span class="js-chev">▸</span>
+                        <span>汽车</span>
+                      </span>
+                      <span class="x-folder-right"><span>3</span></span>
+                    </button>
+                    <div class="x-folder-members">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-right:4px;">
+                        <span style="font-size:11px;color:var(--x-ink-sec);">X 原生搜索流</span>
+                        <button type="button" class="x-btn x-btn-primary js-view-feed" data-group="汽车" style="min-height:24px;padding:0 8px;">看本组推文</button>
+                      </div>
+                      <div class="x-member-row">
+                        <div class="x-member-info">
+                          <span class="x-avatar x-avatar-sm av-teal">EV</span>
+                          <div>
+                            <div style="font-size:12px;color:var(--x-ink);">EV Teardown Lab</div>
+                            <div class="x-member-note">纯电三电拆解与实测数据</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Folder 4 -->
+                  <div class="x-folder-item" data-folder="SMT">
+                    <button type="button" class="x-folder-row" aria-expanded="false">
+                      <span class="x-folder-left">
+                        <span class="js-chev">▸</span>
+                        <span>SMT</span>
+                      </span>
+                      <span class="x-folder-right"><span>1</span></span>
+                    </button>
+                    <div class="x-folder-members">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-right:4px;">
+                        <span style="font-size:11px;color:var(--x-ink-sec);">X 原生搜索流</span>
+                        <button type="button" class="x-btn x-btn-primary js-view-feed" data-group="SMT" style="min-height:24px;padding:0 8px;">看本组推文</button>
+                      </div>
+                      <div class="x-member-row">
+                        <div class="x-member-info">
+                          <span class="x-avatar x-avatar-sm av-amber">PB</span>
+                          <div>
+                            <div style="font-size:12px;color:var(--x-ink);">PCB Bench Notes</div>
+                            <div class="x-member-note">贴片工艺与回流焊良率案例</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Native X card below -->
+              <div class="x-card" style="opacity:0.65;">
+                <div class="x-card-head">
+                  <span class="x-card-title">Who to follow（X 原生模块）</span>
+                </div>
+                <div style="padding:10px 14px;font-size:12px;color:var(--x-ink-sec);">
+                  默认建议将「订阅分组」置顶在此模块上方，首屏免滚动即可展开（详见待决事项 D3）。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-caption">
+          <span>结构说明：复刻你 <code>img4.png</code> 的右侧栏展开构想，并新增行内备注预览与零 API「看本组推文」入口。</span>
+          <span>交互提示：点击任意分组行展开/收起；点击「看本组推文」预览中间列筛选联动。</span>
+        </div>
+      </article>
+
+      <!-- SCREEN 2: JOB #2 -->
+      <article class="screen-block" id="screen-2" aria-label="Screen 2: 管理弹窗 分组视图">
+        <div class="screen-header">
+          <div class="screen-header-left">
+            <span class="pill pill-accent">Job #2</span>
+            <h3>Screen 2：全屏管理弹窗 — <code>分组</code> 视图（拖拽排序 + 文件夹展开看备注）</h3>
+          </div>
+          <span class="pill">示例数据（可点击 ↑/↓ 调整文件夹顺序、点击展开并直接修改备注）</span>
+        </div>
+        <div class="screen-stage">
+          <div class="pt-modal">
+            <div class="pt-topbar">
+              <div class="pt-tabs">
+                <div class="pt-tab pt-tab-active">分组</div>
+                <div class="pt-tab">账号 (112)</div>
+                <div class="pt-tab">备份与设置</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:11px;color:var(--x-ink-sec);">本地存储 · 31/112 已分组</span>
+                <button type="button" class="x-btn x-btn-icon" aria-label="关闭弹窗">×</button>
+              </div>
+            </div>
+            <div class="pt-toolbar">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="x-btn x-btn-primary" id="s2-add-btn">+ 创建新分组</button>
+                <span style="font-size:12px;color:var(--x-ink-sec);">拖动左侧 <code>⋮⋮</code> 手柄或点 <code>↑/↓</code> 自由排列文件夹顺序</span>
+              </div>
+              <input type="text" class="pt-input" placeholder="搜索分组或博主备注..." aria-label="搜索分组" />
+            </div>
+
+            <div id="s2-group-list">
+              <div class="pt-group-row is-open">
+                <div class="pt-group-main">
+                  <span class="pt-drag" title="拖拽排序">⋮⋮</span>
+                  <button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▾</button>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">AI工程</div>
+                    <div style="font-size:11px;color:var(--x-ink-sec);">已配置：X 原生 <code>from:</code> 最新流</div>
+                  </div>
+                  <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">2 账号 &gt;</a>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
+                    <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                  </div>
+                </div>
+                <div class="pt-group-expand">
+                  <div class="pt-note-line">
+                    <div><strong>Lin Chen</strong> <span style="color:var(--x-ink-sec);">@lin_ml_notes.example</span></div>
+                    <input type="text" class="pt-input" style="width:100%;" value="大模型微调与推理优化干货，架构图非常清晰" aria-label="Lin Chen 备注" />
+                    <span class="x-inline-tag">主页 ↗</span>
+                  </div>
+                  <div class="pt-note-line">
+                    <div><strong>Kyle Systems</strong> <span style="color:var(--x-ink-sec);">@kyle_systems.example</span></div>
+                    <input type="text" class="pt-input" style="width:100%;" value="Agent 评测与 CUDA 工程实践笔记" aria-label="Kyle Systems 备注" />
+                    <span class="x-inline-tag">主页 ↗</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-group-row">
+                <div class="pt-group-main">
+                  <span class="pt-drag" title="拖拽排序">⋮⋮</span>
+                  <button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▸</button>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">播客</div>
+                    <div style="font-size:11px;color:var(--x-ink-sec);">已绑定：私密 X List 链接</div>
+                  </div>
+                  <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">4 账号 &gt;</a>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
+                    <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                  </div>
+                </div>
+                <div class="pt-group-expand">
+                  <div class="pt-note-line">
+                    <div><strong>Product Signal Pod</strong> <span style="color:var(--x-ink-sec);">@podcast_signal.example</span></div>
+                    <input type="text" class="pt-input" style="width:100%;" value="每周二更新，适合通勤听产品增长访谈" aria-label="Product Signal Pod 备注" />
+                    <span class="x-inline-tag">主页 ↗</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-group-row">
+                <div class="pt-group-main">
+                  <span class="pt-drag" title="拖拽排序">⋮⋮</span>
+                  <button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▸</button>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">科学上网</div>
+                    <div style="font-size:11px;color:var(--x-ink-sec);">网络协议与自建节点资讯</div>
+                  </div>
+                  <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">6 账号 &gt;</a>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
+                    <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                  </div>
+                </div>
+                <div class="pt-group-expand">
+                  <div class="pt-note-line">
+                    <div><strong>Net Route Lab</strong> <span style="color:var(--x-ink-sec);">@net_route_lab.example</span></div>
+                    <input type="text" class="pt-input" style="width:100%;" value="Sing-box 与软路由配置教程" aria-label="Net Route Lab 备注" />
+                    <span class="x-inline-tag">主页 ↗</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-group-row">
+                <div class="pt-group-main">
+                  <span class="pt-drag" title="拖拽排序">⋮⋮</span>
+                  <button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▸</button>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">汽车</div>
+                    <div style="font-size:11px;color:var(--x-ink-sec);">新能源与智能驾驶评测</div>
+                  </div>
+                  <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">3 账号 &gt;</a>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
+                    <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                  </div>
+                </div>
+                <div class="pt-group-expand">
+                  <div class="pt-note-line">
+                    <div><strong>EV Teardown Lab</strong> <span style="color:var(--x-ink-sec);">@ev_teardown.example</span></div>
+                    <input type="text" class="pt-input" style="width:100%;" value="纯电三电拆解与实测续航数据博主" aria-label="EV Teardown Lab 备注" />
+                    <span class="x-inline-tag">主页 ↗</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-caption">
+          <span>结构说明：基于你 <code>img1.png</code> 的 PocketTube 分组页，升级加入“文件夹内直接展开看博主 + 行内可编辑备注”与“拖拽/上下移动排序”。</span>
+          <span>交互提示：点击 <code>↑/↓</code> 试排顺序，点击 <code>▸/▾</code> 展开查看并试写备注，点击 <code>+ 创建新分组</code> 测试新增。</span>
+        </div>
+      </article>
+
+      <!-- SCREEN 3: JOB #3 -->
+      <article class="screen-block" id="screen-3" aria-label="Screen 3: 右侧批量归类抽屉">
+        <div class="screen-header">
+          <div class="screen-header-left">
+            <span class="pill pill-accent">Job #3</span>
+            <h3>Screen 3：右侧批量归类抽屉（<code>为“AI工程”选择账号</code>）</h3>
+          </div>
+          <span class="pill">示例数据（可切换 全部 / 本组 / 未分组 并勾选实时更新计数）</span>
+        </div>
+        <div class="screen-stage">
+          <div class="pt-modal">
+            <div class="pt-drawer-layout">
+              <div class="pt-dim-left">
+                <div style="font-size:13px;font-weight:600;margin-bottom:10px;">分组列表（背景态）</div>
+                <div style="padding:10px;border:1px solid var(--x-blue-text);border-radius:8px;margin-bottom:8px;background:var(--x-blue-wash);">
+                  AI工程 · <span id="s3-bg-count">2</span> 账号 &gt;
+                </div>
+                <div style="padding:10px;border:1px solid var(--x-border);border-radius:8px;margin-bottom:8px;">播客 · 4 账号</div>
+                <div style="padding:10px;border:1px solid var(--x-border);border-radius:8px;margin-bottom:8px;">科学上网 · 6 账号</div>
+                <div style="padding:10px;border:1px solid var(--x-border);border-radius:8px;">汽车 · 3 账号</div>
+              </div>
+
+              <div class="pt-drawer">
+                <div class="pt-drawer-head">
+                  <span>为“AI工程”选择账号</span>
+                  <button type="button" class="x-btn x-btn-icon" aria-label="关闭抽屉">×</button>
+                </div>
+                <div class="pt-drawer-body">
+                  <input type="text" class="pt-input" id="s3-search" placeholder="查找账号名、@handle 或备注..." style="width:100%;" aria-label="查找账号" />
+                  <div class="pt-filter-pills" role="group" aria-label="归类筛选">
+                    <button type="button" class="pt-fpill is-active" data-filter="all">全部 <span id="s3-cnt-all">6</span></button>
+                    <button type="button" class="pt-fpill" data-filter="in">本组 <span id="s3-cnt-in">2</span></button>
+                    <button type="button" class="pt-fpill" data-filter="unassigned">未分组 <span id="s3-cnt-un">3</span></button>
+                  </div>
+                  <div id="s3-list" style="display:flex;flex-direction:column;gap:2px;">
+                    <label class="pt-check-row" data-in="true" data-other="false">
+                      <input type="checkbox" checked class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-blue">ML</span>
+                      <span style="flex:1;min-width:0;"><strong>Lin Chen</strong> <span style="color:var(--x-ink-sec);">@lin_ml_notes.example</span></span>
+                    </label>
+                    <label class="pt-check-row" data-in="true" data-other="false">
+                      <input type="checkbox" checked class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-slate">KS</span>
+                      <span style="flex:1;min-width:0;"><strong>Kyle Systems</strong> <span style="color:var(--x-ink-sec);">@kyle_systems.example</span></span>
+                    </label>
+                    <label class="pt-check-row" data-in="false" data-other="false">
+                      <input type="checkbox" class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-teal">SM</span>
+                      <span style="flex:1;min-width:0;"><strong>Studio Mori</strong> <span style="color:var(--x-ink-sec);">@studio_mori.example（未分组）</span></span>
+                    </label>
+                    <label class="pt-check-row" data-in="false" data-other="false">
+                      <input type="checkbox" class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-amber">RK</span>
+                      <span style="flex:1;min-width:0;"><strong>Rust Kernel Notes</strong> <span style="color:var(--x-ink-sec);">@rust_kernel.example（未分组）</span></span>
+                    </label>
+                    <label class="pt-check-row" data-in="false" data-other="false">
+                      <input type="checkbox" class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-blue">AG</span>
+                      <span style="flex:1;min-width:0;"><strong>Agent Eval Digest</strong> <span style="color:var(--x-ink-sec);">@agent_eval.example（未分组）</span></span>
+                    </label>
+                    <label class="pt-check-row" data-in="false" data-other="true">
+                      <input type="checkbox" class="js-s3-cb" />
+                      <span class="x-avatar x-avatar-sm av-purple">PS</span>
+                      <span style="flex:1;min-width:0;"><strong>Product Signal Pod</strong> <span style="color:var(--x-ink-sec);">@podcast_signal.example（已在：播客）</span></span>
+                    </label>
+                  </div>
+                  <div style="border-top:1px solid var(--x-border);padding-top:8px;display:flex;justify-content:space-between;font-size:11px;color:var(--x-ink-sec);">
+                    <span>本地实时保存，零网络请求</span>
+                    <span>1–6 共 6（示例切片）</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-caption">
+          <span>结构说明：完整复刻 <code>img2.png</code> 的右侧抽屉与 <code>全部 / 本组 / 未分组</code> 三态筛选，彻底解决 X 原生 List 无法批量归类与限流的痛点。</span>
+          <span>交互提示：点击 <code>未分组</code> 筛选器，勾选任意账号观察“本组 / 未分组”实时计数联动。</span>
+        </div>
+      </article>
+
+      <!-- SCREEN 4: JOB #4 -->
+      <article class="screen-block" id="screen-4" aria-label="Screen 4: 全量账号表与自定义多选分类菜单">
+        <div class="screen-header">
+          <div class="screen-header-left">
+            <span class="pill pill-accent">Job #4</span>
+            <h3>Screen 4：全屏管理弹窗 — <code>账号</code> 视图（自由排序 + 行内弹出多选分类 + 备注列）</h3>
+          </div>
+          <span class="pill">示例数据（点击任意行的「分组标签 / +分类」弹出多选分类菜单）</span>
+        </div>
+        <div class="screen-stage">
+          <div class="pt-modal">
+            <div class="pt-topbar">
+              <div class="pt-tabs">
+                <div class="pt-tab">分组</div>
+                <div class="pt-tab pt-tab-active">账号 (112)</div>
+                <div class="pt-tab">备份与设置</div>
+              </div>
+              <button type="button" class="x-btn">批量加入分组</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="x-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px;">排序</th>
+                    <th>博主账号</th>
+                    <th style="width:240px;">▽ 分组（点击弹出多选）</th>
+                    <th>自定义备注（说明擅长领域）</th>
+                  </tr>
+                </thead>
+                <tbody id="s4-tbody">
+                  <tr>
+                    <td class="pt-drag">⋮⋮</td>
+                    <td><strong>Lin Chen</strong><br><span style="color:var(--x-ink-sec);">@lin_ml_notes.example</span></td>
+                    <td class="tag-cell">
+                      <button type="button" class="x-btn js-cat-trigger" style="min-height:28px;">AI工程 · AI概念 ▾</button>
+                      <div class="cat-popover">
+                        <div style="font-weight:600;margin-bottom:6px;font-size:12px;">选择所属分组（可多选）</div>
+                        <label class="cat-opt"><input type="checkbox" checked value="AI工程" /> AI工程</label>
+                        <label class="cat-opt"><input type="checkbox" checked value="AI概念" /> AI概念</label>
+                        <label class="cat-opt"><input type="checkbox" value="播客" /> 播客</label>
+                        <label class="cat-opt"><input type="checkbox" value="科学上网" /> 科学上网</label>
+                        <label class="cat-opt"><input type="checkbox" value="汽车" /> 汽车</label>
+                        <label class="cat-opt"><input type="checkbox" value="SMT" /> SMT</label>
+                      </div>
+                    </td>
+                    <td><input type="text" class="pt-input" style="width:100%;" value="大模型微调与推理优化干货，架构图非常清晰" aria-label="Lin Chen 行内备注" /></td>
+                  </tr>
+                  <tr>
+                    <td class="pt-drag">⋮⋮</td>
+                    <td><strong>EV Teardown Lab</strong><br><span style="color:var(--x-ink-sec);">@ev_teardown.example</span></td>
+                    <td class="tag-cell">
+                      <button type="button" class="x-btn js-cat-trigger" style="min-height:28px;">汽车 ▾</button>
+                      <div class="cat-popover">
+                        <div style="font-weight:600;margin-bottom:6px;font-size:12px;">选择所属分组（可多选）</div>
+                        <label class="cat-opt"><input type="checkbox" value="AI工程" /> AI工程</label>
+                        <label class="cat-opt"><input type="checkbox" value="AI概念" /> AI概念</label>
+                        <label class="cat-opt"><input type="checkbox" value="播客" /> 播客</label>
+                        <label class="cat-opt"><input type="checkbox" value="科学上网" /> 科学上网</label>
+                        <label class="cat-opt"><input type="checkbox" checked value="汽车" /> 汽车</label>
+                        <label class="cat-opt"><input type="checkbox" value="SMT" /> SMT</label>
+                      </div>
+                    </td>
+                    <td><input type="text" class="pt-input" style="width:100%;" value="纯电三电拆解与实测续航数据博主" aria-label="EV Teardown Lab 行内备注" /></td>
+                  </tr>
+                  <tr>
+                    <td class="pt-drag">⋮⋮</td>
+                    <td><strong>Studio Mori</strong><br><span style="color:var(--x-ink-sec);">@studio_mori.example</span></td>
+                    <td class="tag-cell">
+                      <button type="button" class="x-btn js-cat-trigger" style="min-height:28px;">+ 选择分组 ▾</button>
+                      <div class="cat-popover">
+                        <div style="font-weight:600;margin-bottom:6px;font-size:12px;">选择所属分组（可多选）</div>
+                        <label class="cat-opt"><input type="checkbox" value="AI工程" /> AI工程</label>
+                        <label class="cat-opt"><input type="checkbox" value="AI概念" /> AI概念</label>
+                        <label class="cat-opt"><input type="checkbox" value="播客" /> 播客</label>
+                        <label class="cat-opt"><input type="checkbox" value="科学上网" /> 科学上网</label>
+                        <label class="cat-opt"><input type="checkbox" value="汽车" /> 汽车</label>
+                        <label class="cat-opt"><input type="checkbox" value="SMT" /> SMT</label>
+                      </div>
+                    </td>
+                    <td><input type="text" class="pt-input" style="width:100%;" placeholder="点击输入备注，如：交互设计与字体排印博主..." aria-label="Studio Mori 行内备注" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="screen-caption">
+          <span>结构说明：复刻 <code>img3.png</code> 的全量频道表，新增你强调的“点击分组列弹出自定义分类菜单”、“行内备注列”与“自由排序”。</span>
+          <span>交互提示：点击任意行的分组按钮弹出多选浮层，勾选即可实时更新该行标签。</span>
+        </div>
+      </article>
+
+      <!-- The owner's preview -->
+      <div class="card">
+        <h3>主理人预览检查清单（The Owner's Preview — 规划开发前请重点看这 4 点）</h3>
+        <ul style="margin:0;padding-left:18px;font-size:var(--text-sm);color:var(--ink-secondary);">
+          <li><strong>Screen 1（右侧栏 <code>订阅分组</code> 卡片）：</strong>确认你更喜欢默认置顶在 <code>Who to follow</code> 上方还是保持在下方；确认展开后“头像 + 名字 + 一行备注 + 看本组推文”的信息密度是否刚好。</li>
+          <li><strong>Screen 2（<code>分组</code> 弹窗）：</strong>确认把“折叠展开看组内博主 + 行内直接编辑备注”直接整合进文件夹行内，是否符合你笔记中 1.2 和 1.3 的直观预期。</li>
+          <li><strong>Screen 3（批量归类抽屉）：</strong>确认 <code>全部 / 本组 / 未分组</code> 三态筛选是否满足你整理 100+ 存量关注的效率要求。</li>
+          <li><strong>Screen 4（<code>账号</code> 视图）：</strong>确认单账号可同时归属多个分组（如 <code>AI工程</code> + <code>AI概念</code>）以及行内直接输入备注的布局是否清晰。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 8: OPEN DECISIONS
+         ============================================================ -->
+    <section class="section" id="sec-decisions">
+      <div class="section-head">
+        <h2>8. 待决事项（Open Decisions）</h2>
+        <span class="section-kicker">仅保留证据无法替你决定的 5 项范围与商业选择 · 支持页面点选保存与一键复制给对话</span>
+      </div>
+
+      <div class="decision-card">
+        <fieldset>
+          <legend>D1 · 商业模式与定位（免费自用/开源 vs Freemium 收费验证）</legend>
+          <p class="decision-why">证据显示 PocketTube（$3.99/月）与 XNote（免费 60 条 + Pro）均已走通个人效率插件收费；但你是否打算对外商业化会直接决定是否内置付费墙与授权机制。</p>
+          <div class="opt-list">
+            <label class="opt-label">
+              <input type="radio" name="d1" value="A（推荐）：Freemium（基础免费 + Pro $3.99/月或 $19 买断）" checked />
+              <div>
+                <div class="opt-title">选项 A：Freemium 验证付费意愿 <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-desc">基础分组/拖拽/备注免费（如限 5 个分组或 60 条备注），Pro 解锁不限量、嵌套子组与备份，直接验证真实付费意愿。</div>
+                <div class="opt-cost">增量估算：+2–3 Agent 构建小时 · 新增运维：LemonSqueezy/Stripe 支付商分成</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d1" value="B：完全免费 / 个人自用或开源发布" />
+              <div>
+                <div class="opt-title">选项 B：完全免费（自用或开源）</div>
+                <div class="opt-desc">不做付费墙与授权校验，最快打包成个人主力工具或开源积累星标。</div>
+                <div class="opt-cost">增量估算：+0 小时 · 新增运维：无</div>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="decision-card">
+        <fieldset>
+          <legend>D2 · “点击分组看本组推文”的首版技术路径</legend>
+          <p class="decision-why">X 不像 YouTube 有免费按组聚合接口。我们需要在“零封号风险”与“按组看推文体验”间拍板。</p>
+          <div class="opt-list">
+            <label class="opt-label">
+              <input type="radio" name="d2" value="A（推荐）：X 原生 from: 搜索最新流 + 可选绑定已有 X Private List 链接" checked />
+              <div>
+                <div class="opt-title">选项 A：X 原生 <code>from:</code> 搜索流 + 可选绑定已有 X Private List <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-desc">中小分组（≤15–20 人）一键打开 X 搜索最新流（按时间倒序、免 API、零写操作）；大分组可绑定已有 X Private List URL 直达原生流。</div>
+                <div class="opt-cost">增量估算：+1.5 Agent 构建小时 · 新增运维：无（零封号风险）</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d2" value="B：仅在当前 Following 页面 DOM 内高亮/过滤本组推文" />
+              <div>
+                <div class="opt-title">选项 B：仅在当前 <code>Following</code> 页面 DOM 过滤</div>
+                <div class="opt-desc">不跳页，直接隐藏非本组推文；但对于低频博主（一周发 1 条）可能翻很久刷不到。</div>
+                <div class="opt-cost">增量估算：+1 Agent 构建小时 · 新增运维：无</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d2" value="C：v1 即开发自动调用 X 内部接口同步到 X Private List" />
+              <div>
+                <div class="opt-title">选项 C：v1 即自动写入同步 X Private List</div>
+                <div class="opt-desc">可直接在手机 X App 同步看到分组，但触发 X 限流/封号风险最高。</div>
+                <div class="opt-cost">增量估算：+6–10 Agent 构建小时 · 新增运维：高频追踪 X 内部 GraphQL 接口与限流策略</div>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="decision-card">
+        <fieldset>
+          <legend>D3 · 右侧栏 <code>订阅分组</code> 卡片在 X 页面的默认位置</legend>
+          <p class="decision-why">你的草图 <code>img4.png</code> 画在 <code>Who to follow</code> 下方；但实测 X 右侧栏上方已有趋势与推荐，放下方往往需要下拉一屏才能看到。</p>
+          <div class="opt-list">
+            <label class="opt-label">
+              <input type="radio" name="d3" value="A（推荐）：默认置顶在搜索框下方（Who to follow 上方），支持一键切换到底部" checked />
+              <div>
+                <div class="opt-title">选项 A：默认置顶在搜索框下方，可切回底部 <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-desc">打开 X 首屏即见 <code>订阅分组</code>，使用频率大幅提升；同时在卡片菜单提供“移至推荐下方”开关。</div>
+                <div class="opt-cost">增量估算：+0.5 Agent 构建小时 · 新增运维：无</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d3" value="B：严格放在 Who to follow 下方（与原草图一致）" />
+              <div>
+                <div class="opt-title">选项 B：默认放在 <code>Who to follow</code> 下方</div>
+                <div class="opt-desc">完全保留 X 原生右侧栏首屏排布，视觉侵入感最低。</div>
+                <div class="opt-cost">增量估算：+0 小时 · 新增运维：无</div>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="decision-card">
+        <fieldset>
+          <legend>D4 · 笔记中 <code>Next.js + @ui-sdk/react</code> 英文片段确认</legend>
+          <p class="decision-why">原始笔记第 27–39 行包含一段 Next.js 与 <code>@ui-sdk/react</code> 的安装指令，与 Chrome 插件架构无关。</p>
+          <div class="opt-list">
+            <label class="opt-label">
+              <input type="radio" name="d4" value="A（推荐）：确认是误贴，采用纯轻量 Chrome Extension MV3（Vite + React + TypeScript + Shadow DOM）" checked />
+              <div>
+                <div class="opt-title">选项 A：确认是误贴，纯轻量 Chrome 插件技术栈 <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-desc">使用 Vite + React + TypeScript + Shadow DOM，打包体积极小、零 Next.js 服务端依赖、过 Chrome 商店审核最顺畅。</div>
+                <div class="opt-cost">增量估算：+0 小时 · 新增运维：无</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d4" value="B：确实需要配套 Next.js + @ui-sdk/react 独立 Web 官网/控制台" />
+              <div>
+                <div class="opt-title">选项 B：保留 Next.js + <code>@ui-sdk/react</code> 搭建配套 Web 站点</div>
+                <div class="opt-desc">额外搭建独立官网或外部 Web 管理页。</div>
+                <div class="opt-cost">增量估算：+4–6 Agent 构建小时 · 新增运维：Vercel/静态托管</div>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="decision-card">
+        <fieldset>
+          <legend>D5 · 首版数据备份与多设备同步方式</legend>
+          <p class="decision-why">分组与博主备注是用户的长期知识资产，换电脑或重装浏览器绝不能丢失。</p>
+          <div class="opt-list">
+            <label class="opt-label">
+              <input type="radio" name="d5" value="A（推荐）：chrome.storage.local + 一键 JSON 导入/导出（附可选 Chrome 账号 sync）" checked />
+              <div>
+                <div class="opt-title">选项 A：本地存储 + 一键 JSON 导出/导入（含轻量 Chrome Sync） <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-desc">零外部授权审核、数据 100% 掌握在本地，兼容你习惯的 Obsidian 备份流程。</div>
+                <div class="opt-cost">增量估算：+1 Agent 构建小时 · 新增运维：无</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d5" value="B：首版即支持 WebDAV（坚果云/NAS）或 Google Drive 自动同步" />
+              <div>
+                <div class="opt-title">选项 B：首版即接入 WebDAV / Google Drive 同步</div>
+                <div class="opt-desc">自动多端云备份，类似 XNote/PocketTube 进阶版，但增加 OAuth 配置与跨域权限审核。</div>
+                <div class="opt-cost">增量估算：+2.5–3.5 Agent 构建小时 · 新增运维：OAuth 凭据或主机权限维护</div>
+              </div>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="export-bar">
+        <div class="btn-row" style="justify-content:space-between;">
+          <div>
+            <strong>你的当前决策摘要</strong>
+            <span id="copy-status" style="font-size:var(--text-xs);color:var(--status-success);margin-left:8px;"></span>
+          </div>
+          <button type="button" class="btn btn-primary" id="copy-decisions-btn">复制我的全部选择（粘贴回对话）</button>
+        </div>
+        <pre class="export-preview" id="decisions-preview"></pre>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 9: HYPOTHESES & EXPERIMENTS
+         ============================================================ -->
+    <section class="section" id="sec-hypotheses">
+      <div class="section-head">
+        <h2>9. 假设台账与验证实验（Hypotheses &amp; Experiments）</h2>
+        <span class="section-kicker">假设 ID 终身保留 · 真实行为证据按日期追加</span>
+      </div>
+
+      <div class="callout callout-warn">
+        <strong>最薄弱且决定方向的核心假设（Weakest Consequential Assumption）：<code>H1</code></strong><br />
+        如果 <strong>H1（重度 X 桌面用户愿意手动建立并持续维护站内文件夹与博主备注）</strong> 不成立——例如用户装完插件后 7 天内嫌手动整理麻烦而放弃，或发现自己 80% 刷 X 时间都在手机 App——那么“方向 A（纯桌面本地手工整理插件）”将失去留存根基，推荐方案必须转向 <strong>“导入即按 Bio 自动建议分组的半自动整理”</strong> 或 <strong>“以手机端可看为目标的 X Private List 同步助手”</strong>。
+      </div>
+
+      <div class="table-scroll" style="margin-bottom: var(--sp-4);">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>假设内容</th>
+              <th>依托证据</th>
+              <th>状态</th>
+              <th>最新证据</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id-cell">H1</td>
+              <td>关注 200+ 账号的 X 桌面重度用户愿意安装本插件、整理 ≥30 个账号并在 14 天后仍持续使用右侧栏展开面板。</td>
+              <td class="id-cell">E1, E2, E5, E12</td>
+              <td><span class="pill">untested</span></td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="id-cell">H2</td>
+              <td>完成核心整理的活跃用户中，至少 15–20% 愿意为不限量备注/嵌套子组/多端备份支付 $3.99/月或 $19 买断。</td>
+              <td class="id-cell">E2, E6, E11</td>
+              <td><span class="pill">untested</span></td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="id-cell">H3</td>
+              <td>被动 DOM 采集 + 用户触发慢速安全导入可在零账号限流/封禁告警前提下，顺利覆盖 90%+ 用户的 <code>/following</code> 列表。</td>
+              <td class="id-cell">E5, E9, E10</td>
+              <td><span class="pill">untested</span></td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td class="id-cell">H4</td>
+              <td>使用 X 原生 <code>from:</code> 搜索最新流 + 手动绑定已有 X Private List，能满足 ≥70% 桌面用户“按组看推文”需求而无需冒自动写接口风险。</td>
+              <td class="id-cell">E4, E5, E10</td>
+              <td><span class="pill">untested</span></td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-scroll" style="margin-bottom: var(--sp-4);">
+        <table>
+          <thead>
+            <tr>
+              <th>验证目标</th>
+              <th>参与对象</th>
+              <th>执行任务</th>
+              <th>观察指标（真实行为）</th>
+              <th>推翻当前建议的决定性结果</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id-cell">H1, H3</td>
+              <td>10–15 位关注 ≥200 账号的 X 桌面重度用户（AI/独立开发社群）</td>
+              <td>安装 v1 本地版，导入存量关注，在日常刷 X 中使用 14 天（含主理人本人重度狗食测试）。</td>
+              <td>① 首日完成 ≥3 分组且归类 ≥30 账号的比例；② 第 14 天右侧栏展开使用留存；③ 导入过程是否触发任何 X 限流提示。</td>
+              <td>14 天活跃留存 &lt; 3/10，或 ≥2 人出现 X 限流警告。</td>
+            </tr>
+            <tr>
+              <td class="id-cell">H2, H4</td>
+              <td>上述 14 天留存用户 + Chrome 商店首批自然流量用户</td>
+              <td>在真实使用中遇到 Pro 边界（如第 6 个分组或导出备份）及使用「看本组推文」入口。</td>
+              <td>① 付费转化/早鸟付款人数；② 用户是否频繁抱怨“手机 X App 看不到”或 <code>from:</code> 超过 20 人受限。</td>
+              <td>50 名活跃试用者中付费人数 &lt; 2，或 &gt;50% 活跃用户因无法同步手机端流失。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>观察日志（Observation Log）</h3>
+        <ul style="margin:0;padding-left:18px;font-size:var(--text-sm);color:var(--ink-secondary);">
+          <li><strong>2026-12-12（基线建立）：</strong>主理人提供 PocketTube 实操截图（<code>img1–img3</code>，已管理 7 个 YouTube 分组共 112 订阅）与 X <code>Following</code> 改造草图（<code>img4</code>），明确提出右侧栏展开、拖拽排序与博主备注核心诉求。关联假设：<code>H1</code>、<code>H2</code>（当前均待实测）。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      /* --- Screen 1: Expand/Collapse Sidebar Folders & Mock Group Feed --- */
+      var s1Folders = document.querySelectorAll('#s1-folder-list .x-folder-item');
+      s1Folders.forEach(function (item) {
+        var btn = item.querySelector('.x-folder-row');
+        var chev = item.querySelector('.js-chev');
+        btn.addEventListener('click', function () {
+          var open = item.classList.toggle('is-open');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          chev.textContent = open ? '▾' : '▸';
+        });
+      });
+
+      var banner = document.getElementById('s1-filter-banner');
+      var bannerText = document.getElementById('s1-filter-text');
+      var rows = document.querySelectorAll('.x-center-col .x-user-row');
+
+      document.querySelectorAll('.js-view-feed').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var grp = btn.getAttribute('data-group');
+          bannerText.textContent = '正在查看分组「' + grp + '」最新推文流（零 API：X 原生 from: 查询 / 绑定 List）';
+          banner.classList.add('is-visible');
+          rows.forEach(function (r) {
+            var gs = (r.getAttribute('data-groups') || '').split(',');
+            r.style.display = gs.indexOf(grp) !== -1 ? 'flex' : 'none';
+          });
+        });
+      });
+
+      document.getElementById('s1-clear-filter').addEventListener('click', function () {
+        banner.classList.remove('is-visible');
+        rows.forEach(function (r) { r.style.display = 'flex'; });
+      });
+
+      document.getElementById('s1-sync-btn').addEventListener('click', function (e) {
+        e.target.textContent = '已安全识别当前页 4 个账号 ✓';
+      });
+
+      /* --- Screen 2: Expand Folders, Move Up/Down, Add Folder --- */
+      function bindS2Row(row) {
+        var toggle = row.querySelector('.js-s2-toggle');
+        var up = row.querySelector('.js-move-up');
+        var down = row.querySelector('.js-move-down');
+        toggle.addEventListener('click', function () {
+          var open = row.classList.toggle('is-open');
+          toggle.textContent = open ? '▾' : '▸';
+        });
+        up.addEventListener('click', function () {
+          if (row.previousElementSibling) {
+            row.parentNode.insertBefore(row, row.previousElementSibling);
+          }
+        });
+        down.addEventListener('click', function () {
+          if (row.nextElementSibling) {
+            row.parentNode.insertBefore(row.nextElementSibling, row);
+          }
+        });
+      }
+      document.querySelectorAll('#s2-group-list .pt-group-row').forEach(bindS2Row);
+
+      var newGroupCount = 1;
+      document.getElementById('s2-add-btn').addEventListener('click', function () {
+        var list = document.getElementById('s2-group-list');
+        var div = document.createElement('div');
+        div.className = 'pt-group-row';
+        div.innerHTML =
+          '<div class="pt-group-main">' +
+            '<span class="pt-drag" title="拖拽排序">⋮⋮</span>' +
+            '<button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▸</button>' +
+            '<div><div style="font-size:14px;font-weight:600;">新建分组 #' + (newGroupCount++) + '</div>' +
+            '<div style="font-size:11px;color:var(--x-ink-sec);">刚创建的自定义主题分类</div></div>' +
+            '<a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">0 账号 &gt;</a>' +
+            '<div style="display:flex;gap:4px;">' +
+              '<button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>' +
+              '<button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pt-group-expand"><div style="font-size:12px;color:var(--x-ink-sec);">暂无成员，点击右侧「0 账号 &gt;」打开批量抽屉勾选加入。</div></div>';
+        list.insertBefore(div, list.firstChild);
+        bindS2Row(div);
+      });
+
+      /* --- Screen 3: Batch Assignment Drawer Filters & Live Counts --- */
+      var currentS3Filter = 'all';
+      var s3Search = document.getElementById('s3-search');
+      function updateS3() {
+        var q = (s3Search.value || '').trim().toLowerCase();
+        var items = document.querySelectorAll('#s3-list .pt-check-row');
+        var total = items.length, inCount = 0, unCount = 0;
+        items.forEach(function (row) {
+          var cb = row.querySelector('.js-s3-cb');
+          var isIn = cb.checked;
+          var hasOther = row.getAttribute('data-other') === 'true';
+          if (isIn) inCount++;
+          if (!isIn && !hasOther) unCount++;
+
+          var matchFilter =
+            currentS3Filter === 'all' ||
+            (currentS3Filter === 'in' && isIn) ||
+            (currentS3Filter === 'unassigned' && !isIn && !hasOther);
+          var matchText = !q || row.textContent.toLowerCase().indexOf(q) !== -1;
+          row.style.display = (matchFilter && matchText) ? 'flex' : 'none';
+        });
+        document.getElementById('s3-cnt-all').textContent = String(total);
+        document.getElementById('s3-cnt-in').textContent = String(inCount);
+        document.getElementById('s3-cnt-un').textContent = String(unCount);
+        document.getElementById('s3-bg-count').textContent = String(inCount);
+      }
+
+      document.querySelectorAll('.pt-fpill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.pt-fpill').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          currentS3Filter = btn.getAttribute('data-filter');
+          updateS3();
+        });
+      });
+      document.querySelectorAll('.js-s3-cb').forEach(function (cb) {
+        cb.addEventListener('change', updateS3);
+      });
+      s3Search.addEventListener('input', updateS3);
+      updateS3();
+
+      /* --- Screen 4: Inline Multi-Select Category Popover --- */
+      document.querySelectorAll('.js-cat-trigger').forEach(function (trigger) {
+        var pop = trigger.nextElementSibling;
+        trigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var wasOpen = pop.classList.contains('is-open');
+          document.querySelectorAll('.cat-popover').forEach(function (p) { p.classList.remove('is-open'); });
+          if (!wasOpen) pop.classList.add('is-open');
+        });
+        pop.addEventListener('click', function (e) { e.stopPropagation(); });
+        pop.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+          cb.addEventListener('change', function () {
+            var checked = [];
+            pop.querySelectorAll('input[type="checkbox"]:checked').forEach(function (c) {
+              checked.push(c.value);
+            });
+            trigger.textContent = checked.length ? checked.join(' · ') + ' ▾' : '+ 选择分组 ▾';
+          });
+        });
+      });
+      document.addEventListener('click', function () {
+        document.querySelectorAll('.cat-popover').forEach(function (p) { p.classList.remove('is-open'); });
+      });
+
+      /* --- Section 8: Open Decisions Persistence & Copy for Chat --- */
+      var STORAGE_KEY = 'twittersubmanage_proposal_decisions_v1';
+      var decisionKeys = ['d1', 'd2', 'd3', 'd4', 'd5'];
+      var labels = {
+        d1: 'D1 商业模式',
+        d2: 'D2 按组看推文方案',
+        d3: 'D3 右侧栏默认位置',
+        d4: 'D4 Next.js/ui-sdk 片段确认',
+        d5: 'D5 数据备份与同步'
+      };
+
+      function loadDecisions() {
+        try {
+          var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          decisionKeys.forEach(function (k) {
+            if (saved[k]) {
+              var input = document.querySelector('input[name="' + k + '"][value="' + saved[k].replace(/"/g, '\\"') + '"]');
+              if (input) input.checked = true;
+            }
+          });
+        } catch (err) {}
+      }
+
+      function renderDecisionSummary() {
+        var lines = ['【TwitterSubManage 提案决策确认 — 2026-12-12】'];
+        var state = {};
+        decisionKeys.forEach(function (k) {
+          var checked = document.querySelector('input[name="' + k + '"]:checked');
+          var val = checked ? checked.value : '未选择';
+          state[k] = val;
+          lines.push('- ' + labels[k] + '：' + val);
+        });
+        var text = lines.join('\n');
+        document.getElementById('decisions-preview').textContent = text;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+        return text;
+      }
+
+      loadDecisions();
+      renderDecisionSummary();
+
+      decisionKeys.forEach(function (k) {
+        document.querySelectorAll('input[name="' + k + '"]').forEach(function (inp) {
+          inp.addEventListener('change', renderDecisionSummary);
+        });
+      });
+
+      document.getElementById('copy-decisions-btn').addEventListener('click', function () {
+        var text = renderDecisionSummary();
+        var status = document.getElementById('copy-status');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            status.textContent = '已复制到剪贴板，可直接粘贴回对话 ✓';
+          }, function () {
+            status.textContent = '请手动全选下方文本框复制';
+          });
+        } else {
+          status.textContent = '请手动全选下方文本框复制';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
