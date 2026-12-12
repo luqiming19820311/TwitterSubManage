@@ -1518,7 +1518,7 @@
     <!-- HERO -->
     <section class="hero">
       <div class="hero-meta">
-        <span class="pill pill-accent">已评审 · D1–D5 已拍板（2026-12-12，Claude Opus 5.5）</span>
+        <span class="pill pill-success">Accepted · D1–D5 已确认，首版计划已落盘（2026-12-12）</span>
         <span>Updated 2026-12-12</span>
         <span>文档路径：<code>docs/product/proposal.html</code></span>
       </div>
@@ -1557,7 +1557,7 @@
 
       <div class="callout callout-warn">
         <strong>可行性先于画图（已核查 X 平台规则与成本）：</strong>
-        2026 年 X 已取消旧版 Free/Basic 月费套餐并全面转向按量计费 API（读取关注列表 <code>$0.010/用户</code>，读取推文 <code>$0.005/条</code>），且主动自动化滚动抓取或批量写入 X 内部 GraphQL 接口极易触发限流锁号（Reddit 用户反馈快速向 List 添加约 99 人即报错锁定）。因此，<strong>直接依赖 X 官方 API 或高频自动写 X List 在商业与账号安全上均不可行</strong>。可行的安全路径是：<strong>Chrome Extension MV3 本地优先存储 + 被动读取已渲染 DOM/用户触发慢速导入 + Shadow DOM 原生注入 + 零写操作按组阅读（X 原生 <code>from:</code> 搜索流或绑定已有 Private List）</strong>。
+        2026 年 X 已取消旧版 Free/Basic 月费套餐并全面转向按量计费 API（读取关注列表 <code>$0.010/用户</code>，读取推文 <code>$0.005/条</code>），且主动自动化滚动抓取或批量写入 X 内部 GraphQL 接口极易触发限流锁号（Reddit 用户反馈快速向 List 添加约 99 人即报错锁定）。因此，<strong>直接依赖 X 官方 API 或高频自动写 X List 在商业与账号安全上均不可行</strong>。可行的安全路径是：<strong>Chrome Extension MV3 本地优先存储 + 纯被动采集已渲染 DOM/页面自带响应（绝不自动滚动）+ Shadow DOM 原生注入 + 零写操作按组阅读（X 原生 <code>from:</code> 搜索流或绑定已有 Private List）</strong>。
       </div>
 
       <div class="callout">
@@ -1971,7 +1971,7 @@
             <li>全屏管理弹窗 <code>分组</code> Tab（创建/重命名/删除/拖拽排序文件夹、展开看组内账号与备注）。</li>
             <li>右侧 <code>为“X”选择账号</code> 批量归类抽屉（<code>全部 / 本组 / 未分组</code> 筛选 + 搜索 + 勾选）。</li>
             <li>全屏管理弹窗 <code>账号</code> Tab（全量列表拖拽/排序、行内弹出多选自定义分类菜单、行内编辑备注）。</li>
-            <li>博主主页与 <code>Following</code> 列表页一键“分组/备注”按钮 + 被动/用户触发慢速安全采集关注列表 + JSON 备份 + 一键按组打开 X 原生搜索流（<code>from:a OR from:b</code>）或绑定已有 X Private List 链接。</li>
+            <li>博主主页与 <code>Following</code> 列表页一键“分组/备注”按钮 + 纯被动采集已浏览关注账号（<code>rest_id</code> 主键，不自动滚动）+ JSON 备份 + 一键按组打开 X 原生搜索流（<code>from:a OR from:b</code>，超 15 人自动分片）或绑定已有 X Private List 链接。</li>
           </ul>
           <p><strong>刻意不做（留待 v2 / Pro）：</strong>后端云账号体系、自动写入 X List 接口、手机 App、AI 自动打标签/总结推文、嵌套二级子分组、团队协作。</p>
           <p style="font-size:var(--text-xs);color:var(--ink-muted);border-top:1px solid var(--border-hairline);padding-top:var(--sp-2);">
@@ -2040,7 +2040,7 @@
             </div>
             <div class="ie-cell">
               <div class="ie-cell-title"><span>中价值 · 中成本</span><span class="pill">v1.1 / Pro</span></div>
-              <div class="ie-item">用户触发慢速安全采集 /following</div>
+              <div class="ie-item">纯被动采集已浏览 /following 账号（<code>rest_id</code> 主键）</div>
               <div class="ie-item">嵌套二级子分组与自定义图标</div>
               <div class="ie-item">分组绑定已有 X Private List URL</div>
             </div>
@@ -3010,7 +3010,7 @@
             </tr>
             <tr>
               <td class="id-cell">H3</td>
-              <td>被动 DOM 采集 + 用户触发慢速安全导入可在零账号限流/封禁告警前提下，顺利覆盖 90%+ 用户的 <code>/following</code> 列表。</td>
+              <td>纯被动采集（只读监听页面自带响应 + DOM 兜底，绝不自动翻页）可在零账号限流/封禁告警前提下，稳定覆盖 90%+ 用户常浏览的 <code>/following</code> 账号并以 <code>rest_id</code> 持久化。</td>
               <td class="id-cell">E5, E9, E10</td>
               <td><span class="pill">untested</span></td>
               <td>—</td>
