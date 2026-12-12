@@ -1518,7 +1518,7 @@
     <!-- HERO -->
     <section class="hero">
       <div class="hero-meta">
-        <span class="pill pill-accent">Draft · 待主理人与 Claude Opus 5.5 评审</span>
+        <span class="pill pill-accent">已评审 · D1–D5 已拍板（2026-12-12，Claude Opus 5.5）</span>
         <span>Updated 2026-12-12</span>
         <span>文档路径：<code>docs/product/proposal.html</code></span>
       </div>
@@ -2788,8 +2788,31 @@
          ============================================================ -->
     <section class="section" id="sec-decisions">
       <div class="section-head">
-        <h2>8. 待决事项（Open Decisions）</h2>
-        <span class="section-kicker">仅保留证据无法替你决定的 5 项范围与商业选择 · 支持页面点选保存与一键复制给对话</span>
+        <h2>8. 决策记录（Decisions）</h2>
+        <span class="section-kicker">2026-12-12 由主理人委托 Claude Opus 5.5 评审并拍板 · 可随时在下方改选</span>
+      </div>
+
+      <div class="card" style="margin-bottom: var(--sp-4); border-color: var(--accent);">
+        <h3>已拍板结论（2026-12-12）</h3>
+        <div class="table-scroll" style="box-shadow:none;margin-bottom:var(--sp-3);">
+          <table>
+            <thead><tr><th>决策</th><th>结论</th><th>理由</th><th>重开条件</th></tr></thead>
+            <tbody>
+              <tr><td class="id-cell">D1</td><td><strong>C · 分阶段</strong>：v1 免费自用 14 天狗粮测试，不写付费代码；数据模型预留 Pro 门槛</td><td>最弱假设是 H1（会不会持续用），不是 H2（会不会付钱）。主理人本人就是第 1 号用户，先证明自己 14 天后还在用，再花 2–3h 接支付</td><td>主理人 14 天后仍每天用 → 进入 Freemium（原选项 A）</td></tr>
+              <tr><td class="id-cell">D2</td><td><strong>A</strong> · X 原生 <code>from:</code> 最新流 + 可绑定已有 Private List</td><td>零写操作、零封号风险；补充约束：单次查询超过约 15 个 handle 时自动拆成多条查询或提示绑定 List</td><td>H4 实测 &lt;70% 满意</td></tr>
+              <tr><td class="id-cell">D3</td><td><strong>A</strong> · 默认置顶在搜索框下方，可切回底部</td><td>首屏可见；补充约束：X 窗口宽度不足时会隐藏整个右侧栏，必须提供左侧导航或浮动按钮作为备用入口</td><td>主理人试用后觉得侵入感强</td></tr>
+              <tr><td class="id-cell">D4</td><td><strong>A</strong> · 确认误贴；Chrome MV3 + Vite + React + TS + Shadow DOM（推荐 WXT 框架）</td><td>插件不需要 Next.js；WXT 自带 MV3 打包、热更新与 Shadow DOM 内容脚本 UI</td><td>未来需要官网时单独立项</td></tr>
+              <tr><td class="id-cell">D5</td><td><strong>A（修正）</strong> · <code>chrome.storage.local</code> 为唯一数据源 + JSON 导入/导出；<strong>不用</strong> <code>chrome.storage.sync</code> 存备注</td><td>sync 配额总量约 100KB、单项 8KB，几百条备注即会超限；JSON 文件可直接放进 Obsidian 库备份</td><td>主理人确有多台电脑同时使用 → v1.1 加 WebDAV</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>评审新增的 3 条硬约束（写入构建计划）</h4>
+        <ul style="margin:0;padding-left:18px;font-size:var(--text-sm);color:var(--ink-secondary);">
+          <li><strong>以 X 数字用户 ID 为主键，不以 @handle 为主键。</strong>博主改名后 handle 会变，以 handle 存的分组和备注会丢失；handle 仅作显示与兜底匹配。</li>
+          <li><strong>“安全导入 /following” 不做自动滚动。</strong>只记录用户自己正常滚动时已渲染出的账号（被动采集），与第 1 节“不做自动化滚动”的结论保持一致。</li>
+          <li><strong>X 页面 DOM 选择器集中在一个文件</strong>，并配一份保存下来的 X 页面 HTML 样本做回归测试，X 改版时只改一处。</li>
+        </ul>
+        <p style="margin-top:var(--sp-3);font-size:var(--text-xs);color:var(--ink-muted);">证据说明：E5（Reddit “99 人”引用）、E6（XNote 定价）、E7（X Premium 价格）来自搜索摘要，尚未逐字核对原页面；它们不影响以上任何决策，但对外发布前需核实。</p>
       </div>
 
       <div class="decision-card">
@@ -2798,9 +2821,9 @@
           <p class="decision-why">证据显示 PocketTube（$3.99/月）与 XNote（免费 60 条 + Pro）均已走通个人效率插件收费；但你是否打算对外商业化会直接决定是否内置付费墙与授权机制。</p>
           <div class="opt-list">
             <label class="opt-label">
-              <input type="radio" name="d1" value="A（推荐）：Freemium（基础免费 + Pro $3.99/月或 $19 买断）" checked />
+              <input type="radio" name="d1" value="A：Freemium（基础免费 + Pro $3.99/月或 $19 买断）" />
               <div>
-                <div class="opt-title">选项 A：Freemium 验证付费意愿 <span class="pill pill-accent">推荐</span></div>
+                <div class="opt-title">选项 A：首版即 Freemium 验证付费意愿</div>
                 <div class="opt-desc">基础分组/拖拽/备注免费（如限 5 个分组或 60 条备注），Pro 解锁不限量、嵌套子组与备份，直接验证真实付费意愿。</div>
                 <div class="opt-cost">增量估算：+2–3 Agent 构建小时 · 新增运维：LemonSqueezy/Stripe 支付商分成</div>
               </div>
@@ -2811,6 +2834,14 @@
                 <div class="opt-title">选项 B：完全免费（自用或开源）</div>
                 <div class="opt-desc">不做付费墙与授权校验，最快打包成个人主力工具或开源积累星标。</div>
                 <div class="opt-cost">增量估算：+0 小时 · 新增运维：无</div>
+              </div>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="d1" value="C（已拍板）：分阶段——v1 免费自用 14 天，留存成立后再上 Freemium" checked />
+              <div>
+                <div class="opt-title">选项 C：分阶段（先自用验证留存，再收费） <span class="pill pill-accent">已拍板</span></div>
+                <div class="opt-desc">v1 不写支付代码，主理人狗粮测试 14 天；数据模型预留分组/备注数量门槛，H1 成立后再接支付。</div>
+                <div class="opt-cost">增量估算：v1 +0 小时（后续 +2–3 小时）· 新增运维：v1 无</div>
               </div>
             </label>
           </div>
@@ -2906,10 +2937,10 @@
           <p class="decision-why">分组与博主备注是用户的长期知识资产，换电脑或重装浏览器绝不能丢失。</p>
           <div class="opt-list">
             <label class="opt-label">
-              <input type="radio" name="d5" value="A（推荐）：chrome.storage.local + 一键 JSON 导入/导出（附可选 Chrome 账号 sync）" checked />
+              <input type="radio" name="d5" value="A（已拍板，修正）：chrome.storage.local 唯一数据源 + 一键 JSON 导入/导出（不用 storage.sync 存备注）" checked />
               <div>
                 <div class="opt-title">选项 A：本地存储 + 一键 JSON 导出/导入（含轻量 Chrome Sync） <span class="pill pill-accent">推荐</span></div>
-                <div class="opt-desc">零外部授权审核、数据 100% 掌握在本地，兼容你习惯的 Obsidian 备份流程。</div>
+                <div class="opt-desc">零外部授权审核、数据 100% 掌握在本地，JSON 可放进 Obsidian 库备份。注意：<code>chrome.storage.sync</code> 配额约 100KB，不适合存几百条备注。</div>
                 <div class="opt-cost">增量估算：+1 Agent 构建小时 · 新增运维：无</div>
               </div>
             </label>
@@ -3227,7 +3258,7 @@
       });
 
       /* --- Section 8: Open Decisions Persistence & Copy for Chat --- */
-      var STORAGE_KEY = 'twittersubmanage_proposal_decisions_v1';
+      var STORAGE_KEY = 'twittersubmanage_proposal_decisions_v2';
       var decisionKeys = ['d1', 'd2', 'd3', 'd4', 'd5'];
       var labels = {
         d1: 'D1 商业模式',
