@@ -62,6 +62,8 @@
       --x-amber: #F59E0B;
       --x-purple: #A855F7;
       --x-rose: #F43F5E;
+      --x-danger: #F87171;
+      --x-danger-wash: #2A1519;
       --x-teal: #14B8A6;
 
       /* Typography Scale */
@@ -924,6 +926,33 @@
 
     .x-btn-primary:hover {
       background: var(--x-blue-btn-hover);
+    }
+
+    .x-btn-danger {
+      border-color: var(--x-danger);
+      background: var(--x-elevated);
+      color: var(--x-danger);
+    }
+
+    .x-btn-danger:hover {
+      background: var(--x-danger-wash);
+    }
+
+    .pt-del-confirm {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px var(--sp-4);
+      background: var(--x-danger-wash);
+      border-top: 1px solid var(--x-danger);
+      font-size: var(--text-xs);
+      color: var(--x-ink);
+    }
+
+    .pt-group-row.is-confirming-delete .pt-del-confirm {
+      display: flex;
     }
 
     .x-btn-icon {
@@ -2406,9 +2435,9 @@
         <div class="screen-header">
           <div class="screen-header-left">
             <span class="pill pill-accent">Job #2</span>
-            <h3>Screen 2：全屏管理弹窗 — <code>分组</code> 视图（拖拽排序 + 文件夹展开看备注）</h3>
+            <h3>Screen 2：全屏管理弹窗 — <code>分组</code> 视图（拖拽排序 + 文件夹展开看备注 + 删除确认）</h3>
           </div>
-          <span class="pill">示例数据（可点击 ↑/↓ 调整文件夹顺序、点击展开并直接修改备注）</span>
+          <span class="pill">示例数据（可点击 ↑/↓ 调整顺序、展开修改备注、点删除测试二次确认）</span>
         </div>
         <div class="screen-stage">
           <div class="pt-modal">
@@ -2441,9 +2470,17 @@
                     <div style="font-size:11px;color:var(--x-ink-sec);">已配置：X 原生 <code>from:</code> 最新流</div>
                   </div>
                   <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">2 账号 &gt;</a>
-                  <div style="display:flex;gap:4px;">
+                  <div style="display:flex;gap:4px;align-items:center;">
                     <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
                     <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del" aria-label="删除 AI工程 分组">删除</button>
+                  </div>
+                </div>
+                <div class="pt-del-confirm">
+                  <span>确认删除分组「AI工程」？（不会取消关注任何 X 账号，仅移除分组归类）</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="x-btn js-s2-del-cancel">取消</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del-confirm">确认删除</button>
                   </div>
                 </div>
                 <div class="pt-group-expand">
@@ -2469,9 +2506,17 @@
                     <div style="font-size:11px;color:var(--x-ink-sec);">已绑定：私密 X List 链接</div>
                   </div>
                   <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">4 账号 &gt;</a>
-                  <div style="display:flex;gap:4px;">
+                  <div style="display:flex;gap:4px;align-items:center;">
                     <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
                     <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del" aria-label="删除 播客 分组">删除</button>
+                  </div>
+                </div>
+                <div class="pt-del-confirm">
+                  <span>确认删除分组「播客」？（不会取消关注任何 X 账号，仅移除分组归类）</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="x-btn js-s2-del-cancel">取消</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del-confirm">确认删除</button>
                   </div>
                 </div>
                 <div class="pt-group-expand">
@@ -2492,9 +2537,17 @@
                     <div style="font-size:11px;color:var(--x-ink-sec);">网络协议与自建节点资讯</div>
                   </div>
                   <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">6 账号 &gt;</a>
-                  <div style="display:flex;gap:4px;">
+                  <div style="display:flex;gap:4px;align-items:center;">
                     <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
                     <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del" aria-label="删除 科学上网 分组">删除</button>
+                  </div>
+                </div>
+                <div class="pt-del-confirm">
+                  <span>确认删除分组「科学上网」？（不会取消关注任何 X 账号，仅移除分组归类）</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="x-btn js-s2-del-cancel">取消</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del-confirm">确认删除</button>
                   </div>
                 </div>
                 <div class="pt-group-expand">
@@ -2515,9 +2568,17 @@
                     <div style="font-size:11px;color:var(--x-ink-sec);">新能源与智能驾驶评测</div>
                   </div>
                   <a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">3 账号 &gt;</a>
-                  <div style="display:flex;gap:4px;">
+                  <div style="display:flex;gap:4px;align-items:center;">
                     <button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>
                     <button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del" aria-label="删除 汽车 分组">删除</button>
+                  </div>
+                </div>
+                <div class="pt-del-confirm">
+                  <span>确认删除分组「汽车」？（不会取消关注任何 X 账号，仅移除分组归类）</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="x-btn js-s2-del-cancel">取消</button>
+                    <button type="button" class="x-btn x-btn-danger js-s2-del-confirm">确认删除</button>
                   </div>
                 </div>
                 <div class="pt-group-expand">
@@ -2532,8 +2593,8 @@
           </div>
         </div>
         <div class="screen-caption">
-          <span>结构说明：基于你 <code>img1.png</code> 的 PocketTube 分组页，升级加入“文件夹内直接展开看博主 + 行内可编辑备注”与“拖拽/上下移动排序”。</span>
-          <span>交互提示：点击 <code>↑/↓</code> 试排顺序，点击 <code>▸/▾</code> 展开查看并试写备注，点击 <code>+ 创建新分组</code> 测试新增。</span>
+          <span>结构说明：基于你 <code>img1.png</code> 的 PocketTube 分组页，升级加入“文件夹内直接展开看博主 + 行内可编辑备注”、“拖拽/上下移动排序”及“删除分组二次确认（仅移除分组，不影响 X 关注关系）”。</span>
+          <span>交互提示：点击 <code>↑/↓</code> 试排顺序，点击 <code>▸/▾</code> 展开试写备注，点击 <code>删除</code> 测试防误删确认。</span>
         </div>
       </article>
 
@@ -3012,11 +3073,29 @@
         e.target.textContent = '已安全识别当前页 4 个账号 ✓';
       });
 
-      /* --- Screen 2: Expand Folders, Move Up/Down, Add Folder --- */
+      /* --- Screen 2: Expand Folders, Move Up/Down, Add & Delete Folder --- */
+      function updateS2EmptyState() {
+        var list = document.getElementById('s2-group-list');
+        var existingEmpty = document.getElementById('s2-empty-hint');
+        var rowsLeft = list.querySelectorAll('.pt-group-row').length;
+        if (rowsLeft === 0 && !existingEmpty) {
+          var el = document.createElement('div');
+          el.id = 's2-empty-hint';
+          el.style.cssText = 'padding:24px;text-align:center;font-size:13px;color:var(--x-ink-sec);';
+          el.textContent = '暂无分组，点击上方「+ 创建新分组」重新创建。';
+          list.appendChild(el);
+        } else if (rowsLeft > 0 && existingEmpty) {
+          existingEmpty.remove();
+        }
+      }
+
       function bindS2Row(row) {
         var toggle = row.querySelector('.js-s2-toggle');
         var up = row.querySelector('.js-move-up');
         var down = row.querySelector('.js-move-down');
+        var delBtn = row.querySelector('.js-s2-del');
+        var delCancel = row.querySelector('.js-s2-del-cancel');
+        var delConfirm = row.querySelector('.js-s2-del-confirm');
         toggle.addEventListener('click', function () {
           var open = row.classList.toggle('is-open');
           toggle.textContent = open ? '▾' : '▸';
@@ -3031,29 +3110,55 @@
             row.parentNode.insertBefore(row.nextElementSibling, row);
           }
         });
+        if (delBtn) {
+          delBtn.addEventListener('click', function () {
+            row.classList.toggle('is-confirming-delete');
+          });
+        }
+        if (delCancel) {
+          delCancel.addEventListener('click', function () {
+            row.classList.remove('is-confirming-delete');
+          });
+        }
+        if (delConfirm) {
+          delConfirm.addEventListener('click', function () {
+            row.remove();
+            updateS2EmptyState();
+          });
+        }
       }
       document.querySelectorAll('#s2-group-list .pt-group-row').forEach(bindS2Row);
 
       var newGroupCount = 1;
       document.getElementById('s2-add-btn').addEventListener('click', function () {
         var list = document.getElementById('s2-group-list');
+        var groupTitle = '新建分组 #' + (newGroupCount++);
         var div = document.createElement('div');
         div.className = 'pt-group-row';
         div.innerHTML =
           '<div class="pt-group-main">' +
             '<span class="pt-drag" title="拖拽排序">⋮⋮</span>' +
             '<button type="button" class="x-btn x-btn-icon js-s2-toggle" aria-label="展开或收起分组">▸</button>' +
-            '<div><div style="font-size:14px;font-weight:600;">新建分组 #' + (newGroupCount++) + '</div>' +
+            '<div><div style="font-size:14px;font-weight:600;">' + groupTitle + '</div>' +
             '<div style="font-size:11px;color:var(--x-ink-sec);">刚创建的自定义主题分类</div></div>' +
             '<a href="#screen-3" class="pt-count-pill" style="text-decoration:none;">0 账号 &gt;</a>' +
-            '<div style="display:flex;gap:4px;">' +
+            '<div style="display:flex;gap:4px;align-items:center;">' +
               '<button type="button" class="x-btn x-btn-icon js-move-up" aria-label="上移">↑</button>' +
               '<button type="button" class="x-btn x-btn-icon js-move-down" aria-label="下移">↓</button>' +
+              '<button type="button" class="x-btn x-btn-danger js-s2-del" aria-label="删除 ' + groupTitle + '">删除</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pt-del-confirm">' +
+            '<span>确认删除分组「' + groupTitle + '」？（不会取消关注任何 X 账号，仅移除分组归类）</span>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="x-btn js-s2-del-cancel">取消</button>' +
+              '<button type="button" class="x-btn x-btn-danger js-s2-del-confirm">确认删除</button>' +
             '</div>' +
           '</div>' +
           '<div class="pt-group-expand"><div style="font-size:12px;color:var(--x-ink-sec);">暂无成员，点击右侧「0 账号 &gt;」打开批量抽屉勾选加入。</div></div>';
         list.insertBefore(div, list.firstChild);
         bindS2Row(div);
+        updateS2EmptyState();
       });
 
       /* --- Screen 3: Batch Assignment Drawer Filters & Live Counts --- */
