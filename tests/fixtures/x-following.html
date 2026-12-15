@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Following Fixture — Sanitized X DOM</title>
+</head>
+<body style="background-color: rgb(0, 0, 0);">
+  <div id="react-root">
+    <main>
+      <section aria-label="Timeline: Following">
+        <div data-testid="UserCell">
+          <a href="/lin_ml_notes"><img src="https://pbs.twimg.com/profile_images/1001/avatar.jpg" alt="Lin Chen" /></a>
+          <div>
+            <a href="/lin_ml_notes"><span>Lin Chen</span></a>
+            <a href="/lin_ml_notes"><span>@lin_ml_notes</span></a>
+          </div>
+          <button data-testid="1001001-unfollow" type="button">Following</button>
+        </div>
+
+        <div data-testid="UserCell">
+          <a href="/kyle_systems"><img src="https://pbs.twimg.com/profile_images/1002/avatar.jpg" alt="Kyle Systems" /></a>
+          <div>
+            <a href="/kyle_systems"><span>Kyle Systems</span></a>
+            <a href="/kyle_systems"><span>@kyle_systems</span></a>
+          </div>
+          <button data-testid="1002002-unfollow" type="button">Following</button>
+        </div>
+
+        <div data-testid="UserCell">
+          <div>
+            <a href="/studio_mori"><span>Studio Mori</span></a>
+            <a href="/studio_mori"><span>@studio_mori</span></a>
+          </div>
+          <!-- Fallback case without numeric follow button id -->
+          <button type="button">Following</button>
+        </div>
+      </section>
+    </main>
+
+    <div data-testid="sidebarColumn">
+      <div class="sidebar-stack">
+        <div class="search-wrapper">
+          <form role="search">
+            <input data-testid="SearchBox_Search_Input" placeholder="Search" />
+          </form>
+        </div>
+        <aside aria-label="Who to follow">
+          <h2>Who to follow</h2>
+          <div data-testid="UserCell">
+            <a href="/suggested_stranger"><span>Stranger</span></a>
+            <button data-testid="999999-follow" type="button">Follow</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

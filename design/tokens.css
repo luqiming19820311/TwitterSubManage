@@ -1,0 +1,190 @@
+/* ==========================================================================
+   TwitterSubManage Design Tokens (ONLY file where raw values appear)
+   3 themes matching X web client: dark (#000000), dim (#15202B), light (#FFFFFF)
+   All contrast pairs & OKLCH accent hues verified via ui-design/scripts/color.py
+   ========================================================================== */
+
+:host,
+:root,
+:host([data-theme="dark"]),
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --tsm-canvas: #000000;
+  --tsm-surface: #16181C;
+  --tsm-elevated: #1D2026;
+  --tsm-hover: #22262E;
+  --tsm-backdrop: rgba(0, 0, 0, 0.65);
+
+  /* Ink */
+  --tsm-ink: #E7E9EA;
+  --tsm-ink-sec: #8B98A5;
+  --tsm-ink-inverse: #FFFFFF;
+
+  /* Borders */
+  --tsm-border: #2F3336;
+  --tsm-border-ctrl: #687280;
+
+  /* Accent (Cobalt Blue — OKLCH hue 249.6°–252.9°, Δ3.3°) */
+  --tsm-accent: #1668B8;
+  --tsm-accent-hover: #13579B;
+  --tsm-accent-text: #4DA6FA;
+  --tsm-accent-wash: #102438;
+
+  /* Status (distinct from Accent, WCAG AA >= 5:1) */
+  --tsm-success: #22C55E;
+  --tsm-success-wash: #0D2818;
+  --tsm-warn: #F59E0B;
+  --tsm-warn-wash: #2B1F09;
+  --tsm-danger: #F87171;
+  --tsm-danger-wash: #2A1519;
+
+  /* Avatar deterministic washes */
+  --tsm-av-0: #1668B8;
+  --tsm-av-1: #0F766E;
+  --tsm-av-2: #7C3AED;
+  --tsm-av-3: #B45309;
+  --tsm-av-4: #475569;
+
+  /* Elevation */
+  --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --tsm-shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --tsm-shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.72);
+
+  /* Typography */
+  --tsm-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  --tsm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --tsm-text-xs: 12px;
+  --tsm-text-sm: 13px;
+  --tsm-text-base: 14px;
+  --tsm-text-md: 15px;
+  --tsm-text-lg: 17px;
+
+  --tsm-lh-tight: 1.3;
+  --tsm-lh-normal: 1.5;
+
+  --tsm-fw-regular: 400;
+  --tsm-fw-medium: 500;
+  --tsm-fw-semibold: 600;
+  --tsm-fw-bold: 700;
+
+  /* Spacing */
+  --tsm-sp-1: 4px;
+  --tsm-sp-2: 8px;
+  --tsm-sp-3: 12px;
+  --tsm-sp-4: 16px;
+  --tsm-sp-5: 20px;
+  --tsm-sp-6: 24px;
+
+  /* Radii (8px app buttons, pill tags, 12px inner cards, 16px X-native outer card) */
+  --tsm-r-sm: 6px;
+  --tsm-r-btn: 8px;
+  --tsm-r-card: 12px;
+  --tsm-r-lg: 16px;
+  --tsm-r-pill: 9999px;
+
+  /* Control heights & icon scale */
+  --tsm-ctrl-xs: 26px;
+  --tsm-ctrl-sm: 30px;
+  --tsm-ctrl-md: 36px;
+  --tsm-ctrl-touch: 44px;
+  --tsm-icon-sm: 14px;
+  --tsm-icon-md: 16px;
+  --tsm-icon-stroke: 1.75;
+  --tsm-avatar-sm: 24px;
+  --tsm-avatar-md: 32px;
+
+  /* Motion */
+  --tsm-dur-fast: 140ms;
+  --tsm-dur-med: 200ms;
+  --tsm-ease-std: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-index */
+  --tsm-z-base: 1;
+  --tsm-z-floating: 2147482000;
+  --tsm-z-popover: 2147483000;
+  --tsm-z-modal: 2147483500;
+  --tsm-z-toast: 2147483600;
+}
+
+:host([data-theme="dim"]),
+:root[data-theme="dim"] {
+  color-scheme: dark;
+
+  --tsm-canvas: #15202B;
+  --tsm-surface: #1E2732;
+  --tsm-elevated: #253341;
+  --tsm-hover: #2C3A49;
+  --tsm-backdrop: rgba(15, 24, 34, 0.72);
+
+  --tsm-ink: #F7F9F9;
+  --tsm-ink-sec: #8B98A5;
+  --tsm-ink-inverse: #FFFFFF;
+
+  --tsm-border: #38444D;
+  --tsm-border-ctrl: #788594;
+
+  --tsm-accent: #1668B8;
+  --tsm-accent-hover: #13579B;
+  --tsm-accent-text: #4DA6FA;
+  --tsm-accent-wash: #172E47;
+
+  --tsm-success: #22C55E;
+  --tsm-success-wash: #133123;
+  --tsm-warn: #F59E0B;
+  --tsm-warn-wash: #34260D;
+  --tsm-danger: #F87171;
+  --tsm-danger-wash: #351B22;
+
+  --tsm-av-0: #1668B8;
+  --tsm-av-1: #0F766E;
+  --tsm-av-2: #7C3AED;
+  --tsm-av-3: #B45309;
+  --tsm-av-4: #475569;
+
+  --tsm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --tsm-shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --tsm-shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.62);
+}
+
+:host([data-theme="light"]),
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --tsm-canvas: #FFFFFF;
+  --tsm-surface: #F7F9F9;
+  --tsm-elevated: #FFFFFF;
+  --tsm-hover: #EFF3F4;
+  --tsm-backdrop: rgba(15, 20, 25, 0.45);
+
+  --tsm-ink: #0F1419;
+  --tsm-ink-sec: #536471;
+  --tsm-ink-inverse: #FFFFFF;
+
+  --tsm-border: #CFD9DE;
+  --tsm-border-ctrl: #6E7B88;
+
+  --tsm-accent: #165FB3;
+  --tsm-accent-hover: #124E96;
+  --tsm-accent-text: #165FB3;
+  --tsm-accent-wash: #EBF4FF;
+
+  --tsm-success: #15803D;
+  --tsm-success-wash: #ECFDF3;
+  --tsm-warn: #B45309;
+  --tsm-warn-wash: #FFFBEB;
+  --tsm-danger: #B91C1C;
+  --tsm-danger-wash: #FEF2F2;
+
+  --tsm-av-0: #165FB3;
+  --tsm-av-1: #0F766E;
+  --tsm-av-2: #7C3AED;
+  --tsm-av-3: #B45309;
+  --tsm-av-4: #475569;
+
+  --tsm-shadow-card: 0 1px 2px rgba(15, 20, 25, 0.06);
+  --tsm-shadow-popover: 0 8px 24px rgba(15, 20, 25, 0.14);
+  --tsm-shadow-modal: 0 20px 50px rgba(15, 20, 25, 0.24);
+}

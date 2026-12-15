@@ -1,0 +1,61 @@
+{
+  "data": {
+    "user": {
+      "result": {
+        "timeline": {
+          "timeline": {
+            "instructions": [
+              {
+                "type": "TimelineAddEntries",
+                "entries": [
+                  {
+                    "entryId": "user-1001001",
+                    "content": {
+                      "itemContent": {
+                        "user_results": {
+                          "result": {
+                            "__typename": "User",
+                            "rest_id": "1001001",
+                            "legacy": {
+                              "screen_name": "lin_ml_notes",
+                              "name": "Lin Chen",
+                              "description": "LLM inference & quantization notes",
+                              "profile_image_url_https": "https://pbs.twimg.com/profile_images/1001/avatar.jpg"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "entryId": "user-1002002",
+                    "content": {
+                      "itemContent": {
+                        "user_results": {
+                          "result": {
+                            "__typename": "User",
+                            "rest_id": "1002002",
+                            "core": {
+                              "screen_name": "kyle_systems",
+                              "name": "Kyle Systems"
+                            },
+                            "avatar": {
+                              "image_url": "https://pbs.twimg.com/profile_images/1002/avatar.jpg"
+                            },
+                            "profile_bio": {
+                              "description": "Agent evals & CUDA engineering"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
